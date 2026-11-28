@@ -537,12 +537,15 @@
   // outro botão de conversa está na tela, no fecho e com o menu aberto. Enquanto o preço
   // do topo está à vista ela espera fora (o preço não aparece duas vezes na mesma tela).
   var ficha = document.body.classList.contains("pagina-ficha");
-  var precoTopo = ficha && document.querySelector(".ficha-valor");
+  // "À vista" é a linha do preço INTEIRA entre o topo preso e a barra do pé (que cobre uns
+  // 70px da tela). Antes valia qualquer pedaço do bloco em volta: em celular baixo o preço
+  // ficava atrás da barra e sumia da página e da barra ao mesmo tempo.
+  var precoTopo = ficha && document.querySelector(".ficha-preco");
   if (precoTopo && "IntersectionObserver" in window) {
     raiz.classList.add("preco-a-vista");
     new IntersectionObserver(function (entradas) {
-      raiz.classList.toggle("preco-a-vista", entradas[0].isIntersecting);
-    }, { rootMargin: "-72px 0px 0px 0px" }).observe(precoTopo);
+      raiz.classList.toggle("preco-a-vista", entradas[0].intersectionRatio >= .98);
+    }, { rootMargin: "-72px 0px -76px 0px", threshold: [0, .98] }).observe(precoTopo);
   }
   if (!abre) raiz.classList.remove("na-abertura");
   if (!pele) return;

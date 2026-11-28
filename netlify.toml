@@ -14,6 +14,36 @@
   to = "/obrigado.html"
   status = 200
 
+# Duas portas (28/11/2026): os endereços antigos continuam valendo, agora por
+# redirecionamento permanente. A lista mora em REDIRECIONAMENTOS (build_site.py) e
+# test_site.py confere que os dois arquivos dizem a mesma coisa. Os dois endereços de
+# aluguel aparecem com e sem ".html", porque os dois jeitos funcionavam. "/comprar" sem
+# ".html" não precisa de regra: agora é a própria pasta nova.
+[[redirects]]
+  from = "/comprar.html"
+  to = "/comprar/"
+  status = 301
+
+[[redirects]]
+  from = "/alugar-residencial.html"
+  to = "/alugar/morar/"
+  status = 301
+
+[[redirects]]
+  from = "/alugar-residencial"
+  to = "/alugar/morar/"
+  status = 301
+
+[[redirects]]
+  from = "/alugar-sala-comercial.html"
+  to = "/alugar/comercial/"
+  status = 301
+
+[[redirects]]
+  from = "/alugar-sala-comercial"
+  to = "/alugar/comercial/"
+  status = 301
+
 [[headers]]
   for = "/obrigado.html"
   [headers.values]

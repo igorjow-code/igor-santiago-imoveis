@@ -1,0 +1,424 @@
+/* ==========================================================================
+   DUAS PORTAS — pele fina (28/11/2026)
+   Carregado DEPOIS de styles.css, em toda página. Duas coisas moram aqui:
+
+   1. As peças novas: topo com a placa (Comprar e Alugar), entrada de duas
+      palavras, pergunta "alugar para quê?", vitrine de casas (uma por tela) e
+      lista de aluguel.
+   2. A pele: serifa fina (Fraunces) nos títulos, Manrope no texto, fio de 1px,
+      botão reto, foto sem corte, fundo escuro em toda página com a pele
+      (a antiga folha de papel inclusive). Laranja só no botão principal, no
+      preço e em riscos finos. A marca "IGOR SANTIAGO" continua em Archivo.
+
+   O que está em styles.css continua valendo onde este arquivo não toca; por
+   isso as regras daqui repetem o seletor de lá quando precisam vencê-lo.
+   Nada nasce invisível fora de ".js" (movimento reduzido não recebe ".js").
+   ========================================================================== */
+
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 300 500;
+  font-display: swap;
+  src: url("fonts/fraunces-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 300 500;
+  font-display: swap;
+  src: url("fonts/fraunces-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  --serifa: "Fraunces", Georgia, "Times New Roman", serif;
+  --fio: rgba(255,255,255,.14);
+  --fio-claro: rgba(255,255,255,.34);
+  --marfim-suave: #b9b3aa;
+  --apagado: #8d867d;                /* porta que não é a atual: 5,5:1 sobre o preto */
+  --telhado: var(--reto);            /* foto sem corte de telhado */
+  --marca-alt: 58px;                 /* linha da marca, no topo */
+  --placa-alt: 51px;                 /* Comprar | Alugar */
+  --subplaca-alt: 43px;              /* Para morar | Para o seu negócio */
+}
+
+/* --- topo: a marca rola com a página, a placa fica ---------------------------- */
+.topo, .pagina-capa .topo, .barra-demo ~ .topo {
+  position: sticky; top: calc(var(--altura-demo, 0px) - var(--marca-alt)); left: auto; right: auto; z-index: 50;
+  background: var(--preto); -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom: 0;
+}
+.pagina-capa .topo::before, .pagina-capa .topo::after { content: none; }
+.topo-linha, .pagina-capa .topo-linha {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  width: auto; margin: 0; height: var(--marca-alt); min-height: 0; padding: 0 var(--borda);
+}
+.falar {
+  display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap;
+  font: 600 13px/1 var(--sans); letter-spacing: .04em; color: var(--marfim);
+  text-decoration: underline; text-decoration-color: var(--fio-claro); text-decoration-thickness: 1px; text-underline-offset: 7px;
+  transition: text-decoration-color .5s var(--sai);
+}
+.falar:hover { color: var(--marfim); text-decoration-color: var(--laranja); }
+.placa { border-top: 1px solid var(--fio); border-bottom: 1px solid var(--fio); background: var(--preto); }
+.portas { display: grid; grid-template-columns: 1fr 1fr; max-width: 720px; margin: 0 auto; }
+.portas a {
+  position: relative; display: flex; align-items: center; justify-content: center; height: calc(var(--placa-alt) - 2px);
+  font: 400 1.22rem/1 var(--serifa); color: var(--apagado); text-decoration: none; transition: color .5s var(--sai);
+}
+.portas a + a { border-left: 1px solid var(--fio); }
+.portas a:hover, .portas a[aria-current] { color: var(--marfim); }
+.portas a[aria-current]::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: -1px; height: 2px; background: var(--laranja); }
+.subportas { display: flex; justify-content: center; gap: clamp(20px, 7vw, 48px); border-top: 1px solid var(--fio); }
+.subportas a {
+  display: inline-flex; align-items: center; height: calc(var(--subplaca-alt) - 1px);
+  font: 600 12px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--apagado);
+  text-decoration: none; transition: color .5s var(--sai);
+}
+.subportas a:hover { color: var(--marfim); }
+.subportas a[aria-current] { color: var(--marfim); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 7px; }
+.placa a:focus-visible, .falar:focus-visible { outline: 2px solid var(--laranja-claro); outline-offset: -3px; }
+/* a capa é a própria escolha: o topo dela é só a marca e não fica preso */
+.pagina-home .topo { position: relative; top: auto; }
+/* o conteúdo começa logo abaixo do topo (antes ele flutuava sobre a página) */
+.pagina-interna main { padding-top: 0; }
+.pagina-capa main [id] { scroll-margin-top: calc(var(--placa-alt) + var(--subplaca-alt) + 16px); }
+/* a tela de casa encaixa pela rolagem (ver "role para a próxima"): a margem de âncora
+   somaria ao encaixe e a segunda casa pararia 110px fora do lugar */
+.pagina-capa main .casa { scroll-margin-top: 0; }
+
+/* --- rótulo pequeno (a "sobrelinha"): cinza, nunca laranja ---------------------- */
+.sobre-linha, .cabeca .sobre-linha, .folha .sobre-linha {
+  margin: 0; font: 600 12px/1.3 var(--sans); letter-spacing: .2em; text-transform: uppercase; color: var(--marfim-suave);
+}
+.bloco-cabeca .sobre-linha, .faq-titulo .sobre-linha, .folha-conta .sobre-linha { margin: 0 0 14px; }
+
+/* --- botão reto ----------------------------------------------------------------- */
+.bt {
+  min-height: 52px; padding: 0 22px; border-radius: 2px; white-space: normal; text-align: center;
+  font: 600 12.5px/1.2 var(--sans); letter-spacing: .14em; text-transform: uppercase;
+}
+.bt-grande { min-height: 58px; padding: 0 30px; font-size: 13px; }
+.bt-fino, .folha .bt-fino { color: var(--marfim); background: rgba(10,10,10,.45); box-shadow: inset 0 0 0 1px #8a847b; }
+.bt-fino:hover, .folha .bt-fino:hover { color: var(--marfim); box-shadow: inset 0 0 0 1px var(--laranja); }
+.rubrica .bt, .tambem .bt { min-height: 46px; padding: 0 18px; font-size: 12px; }
+.btn { border-radius: 2px; }
+.form-pele button.bt:disabled { background: rgba(255,255,255,.1); }
+
+/* --- entrada: duas palavras, cada uma em meia tela ------------------------------- */
+.escolha {
+  display: grid; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto;
+  height: calc(100vh - var(--marca-alt) - var(--altura-demo, 0px));
+  height: calc(100svh - var(--marca-alt) - var(--altura-demo, 0px));
+  min-height: 520px;
+}
+.metade {
+  position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: flex-end; min-height: 0;
+  padding: 0 var(--borda) clamp(18px, 3.2vh, 34px); background: #000; color: var(--marfim); text-decoration: none;
+}
+.metade + .metade { border-top: 1px solid var(--fio); }
+.metade img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; max-width: none; object-fit: cover; transition: transform 1.6s var(--sai); }
+.metade::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(0,0,0,.18) 20%, rgba(0,0,0,.82)); }
+.metade--alugar::before { background: linear-gradient(180deg, rgba(0,0,0,.3) 15%, rgba(0,0,0,.86)); }
+.metade--sem-foto { background: var(--preto-suave); }
+.metade--sem-foto::before { content: none; }
+.metade-texto { display: grid; justify-items: start; gap: 4px; }
+.palavra { font: 300 clamp(3.4rem, 15vw, 5.4rem)/.95 var(--serifa); letter-spacing: -.02em; }
+.metade-apoio { margin-top: 2px; font-size: 15px; line-height: 1.4; color: #e2ddd5; }
+.entrar {
+  display: inline-flex; align-items: center; gap: 10px; margin-top: 12px;
+  font: 600 12px/1 var(--sans); letter-spacing: .18em; text-transform: uppercase;
+}
+.entrar::after { content: ""; width: 34px; height: 1px; background: var(--laranja); transition: width .6s var(--sai); }
+.metade:focus-visible, .caminho:focus-visible { outline: 2px solid var(--laranja-claro); outline-offset: -4px; }
+.escolha-pe {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0;
+  padding: 6px var(--borda) calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--fio);
+  font-size: 12px; line-height: 1.35; color: var(--marfim-suave);
+  flex-wrap: wrap; row-gap: 0;      /* em tela muito estreita o link desce inteiro, nada quebra no meio */
+}
+.escolha-pe span { white-space: nowrap; }
+.escolha-pe a { flex: none; display: inline-flex; align-items: center; min-height: 40px; color: var(--marfim-suave); text-underline-offset: 3px; white-space: nowrap; }
+.escolha-pe a:hover { color: var(--marfim); }
+@media (hover: hover) {
+  .metade:hover img { transform: scale(1.04); }
+  .metade:hover .entrar::after, .caminho:hover .entrar::after { width: 58px; }
+}
+@media (min-width: 900px) {
+  /* tela larga: as duas metades ficam lado a lado */
+  .escolha { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+  .metade { padding: 0 clamp(32px, 4vw, 72px) clamp(36px, 6vh, 72px); }
+  .metade + .metade { border-top: 0; border-left: 1px solid var(--fio); }
+  .palavra { font-size: clamp(4.4rem, 7.4vw, 7.6rem); }
+  .metade-apoio { font-size: 17px; }
+  .escolha-pe { grid-column: 1 / -1; padding-inline: clamp(32px, 4vw, 72px); font-size: 14px; }
+}
+/* chegada: as duas palavras sobem, uma depois da outra */
+.js .metade-texto > * { opacity: 0; animation: sobe .9s var(--sai) forwards; }
+.js .metade-texto > .palavra { animation-delay: .12s; }
+.js .metade-texto > .metade-apoio { animation-delay: .26s; }
+.js .metade-texto > .entrar { animation-delay: .38s; }
+.js .metade--alugar .metade-texto > .palavra { animation-delay: .24s; }
+.js .metade--alugar .metade-texto > .metade-apoio { animation-delay: .38s; }
+.js .metade--alugar .metade-texto > .entrar { animation-delay: .5s; }
+
+/* --- alugar: a segunda pergunta -------------------------------------------------- */
+.pergunta {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+  min-height: calc(100vh - var(--marca-alt) - var(--placa-alt) - var(--altura-demo, 0px));
+  min-height: calc(100svh - var(--marca-alt) - var(--placa-alt) - var(--altura-demo, 0px));
+}
+.pergunta-cabeca { display: grid; gap: 8px; padding: clamp(26px, 5vh, 60px) var(--borda) clamp(20px, 3.6vh, 44px); }
+.pergunta h1 { font: 300 clamp(2.1rem, 9vw, 3.6rem)/1.05 var(--serifa); letter-spacing: -.01em; text-transform: none; color: var(--marfim); }
+.caminho {
+  display: grid; align-content: center; justify-items: start; gap: 6px; padding: clamp(22px, 4vh, 48px) var(--borda);
+  border-top: 1px solid var(--fio); color: var(--marfim); text-decoration: none; transition: background-color .6s var(--sai);
+}
+.caminho strong { font: 300 clamp(2.25rem, 9.6vw, 3.6rem)/1 var(--serifa); letter-spacing: -.01em; }
+.caminho small { font-size: 15px; line-height: 1.4; color: var(--marfim-suave); }
+@media (hover: hover) { .caminho:hover { background: var(--preto-suave); } }
+@media (min-width: 900px) {
+  .pergunta { grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .pergunta-cabeca { grid-column: 1 / -1; justify-items: center; text-align: center; }
+  .caminho { padding-inline: clamp(32px, 5vw, 88px); }
+  .caminho + .caminho { border-left: 1px solid var(--fio); }
+}
+
+/* --- comprar: uma casa por tela --------------------------------------------------- */
+.casa {
+  position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: flex-end; background: #000;
+  height: calc(100vh - var(--marca-alt) - var(--placa-alt) - var(--altura-demo, 0px));
+  height: calc(100svh - var(--marca-alt) - var(--placa-alt) - var(--altura-demo, 0px));
+  min-height: 540px;
+}
+.casa + .casa { height: calc(100vh - var(--placa-alt)); height: calc(100svh - var(--placa-alt)); border-top: 1px solid var(--fio); }
+.casa-foto { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.casa::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(0,0,0,.05) 38%, rgba(0,0,0,.9) 84%); }
+.casa--sem-foto { background: var(--preto-suave); }
+.casa--sem-foto::before { content: none; }
+.casa-info { display: grid; gap: 8px; width: 100%; max-width: 780px; padding: 0 var(--borda) clamp(16px, 2.6vh, 30px); }
+/* rótulo e medidas ficam na parte clara do degradê: a sombra segura a leitura em foto de dia */
+.casa-info .sobre-linha { color: #e3dfd8; text-shadow: 0 1px 10px rgba(0,0,0,.75), 0 0 2px rgba(0,0,0,.6); }
+.casa-info h2, .casa-medidas { text-shadow: 0 1px 14px rgba(0,0,0,.55); }
+.casa-info h2 { font: 300 clamp(2.4rem, 9.8vw, 4.4rem)/1 var(--serifa); letter-spacing: -.01em; text-transform: none; color: var(--marfim); }
+.casa-medidas { font-size: 15px; line-height: 1.4; color: #e3dfd8; }
+.preco { font: 400 clamp(1.5rem, 6.2vw, 2.1rem)/1.1 var(--serifa); color: var(--laranja); }
+.casa .acoes { display: grid; grid-template-columns: 1.2fr 1fr; gap: 8px; max-width: 480px; margin-top: 10px; }
+.casa .bt { padding: 0 12px; }
+.casa-pe {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 40px; margin-top: 2px;
+  max-width: 480px;                 /* a mesma largura dos botões, logo acima */
+  font: 600 11px/1.3 var(--sans); letter-spacing: .2em; text-transform: uppercase; color: var(--marfim-suave);
+}
+.casa-pe > span:only-child { margin: 0 auto; }
+.casa-pe a {
+  display: inline-flex; align-items: center; min-height: 40px; font-size: 13.5px; letter-spacing: .02em; text-transform: none;
+  color: #e3dfd8; text-decoration: underline; text-decoration-color: var(--fio-claro); text-underline-offset: 5px;
+}
+.casa-pe a:hover { text-decoration-color: var(--laranja); }
+.casa-proxima {
+  display: grid; align-content: center; justify-items: center; gap: 14px; padding: 40px var(--borda); text-align: center;
+  min-height: calc(100vh - var(--placa-alt)); min-height: calc(100svh - var(--placa-alt)); border-top: 1px solid var(--fio);
+}
+.casa-proxima h2 { max-width: 16ch; font: 300 clamp(1.9rem, 7.8vw, 3.2rem)/1.1 var(--serifa); letter-spacing: -.01em; text-transform: none; color: var(--marfim); text-wrap: balance; }
+.casa-proxima p:not(.sobre-linha) { max-width: 30ch; font-size: 15.5px; color: var(--marfim-suave); text-wrap: balance; }
+.casa-proxima .bt { margin-top: 6px; }
+.casas-vazio { display: grid; gap: 10px; padding: clamp(40px, 8vh, 96px) var(--borda) clamp(24px, 4vh, 48px); }
+.casas-vazio-texto { max-width: 26ch; font: 300 clamp(1.7rem, 6.4vw, 2.6rem)/1.15 var(--serifa); color: var(--marfim); }
+@media (min-width: 900px) {
+  .casa-info { padding: 0 clamp(32px, 4vw, 72px) clamp(36px, 6vh, 64px); }
+  .casa-medidas { font-size: 17px; }
+}
+/* role para a próxima: a tela seguinte encaixa no lugar (só onde há movimento) */
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.casas) { scroll-snap-type: y proximity; scroll-padding-top: var(--placa-alt); }
+  .casa + .casa, .casa-proxima { scroll-snap-align: start; }
+}
+
+/* --- alugar: a lista ---------------------------------------------------------------- */
+.lista-cabeca { display: grid; gap: 8px; max-width: calc(1320px + 2 * var(--borda)); margin: 0 auto; padding: clamp(24px, 4vw, 60px) var(--borda) 0; }
+.lista-cabeca h1 { font: 300 clamp(2rem, 8.6vw, 3.6rem)/1.05 var(--serifa); letter-spacing: -.01em; text-transform: none; color: var(--marfim); text-wrap: balance; }
+.lista-apoio { max-width: 44ch; font-size: 15px; line-height: 1.45; color: var(--marfim-suave); }
+.imoveis {
+  display: grid; gap: clamp(24px, 3vw, 44px); max-width: calc(1320px + 2 * var(--borda)); margin: 0 auto;
+  padding: clamp(22px, 3vw, 40px) var(--borda) clamp(60px, 7vw, 104px);
+}
+.imovel-item { display: grid; align-content: start; gap: 10px; color: var(--marfim); text-decoration: none; }
+.imovel-foto { display: block; aspect-ratio: 16 / 10; overflow: hidden; background: var(--preto-suave); }
+.imovel-foto img { width: 100%; height: 100%; object-fit: cover; transition: transform 1.2s var(--sai); }
+.imovel-linha { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.imovel-linha b { font: 400 1.34rem/1.15 var(--serifa); }
+.imovel-linha strong { font: 400 1.2rem/1.15 var(--serifa); white-space: nowrap; }
+.imovel-linha small { margin-left: .25em; font: 500 12.5px/1 var(--sans); color: var(--marfim-suave); }
+.imovel-dados { margin-top: -5px; font-size: 14px; line-height: 1.4; color: var(--marfim-suave); }
+.imovel-marca { justify-self: start; margin-top: -2px; font: 600 11.5px/1.3 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--laranja); }
+.outro { display: grid; align-content: start; gap: 6px; padding-top: 18px; border-top: 1px solid var(--fio); color: var(--marfim); text-decoration: none; }
+.outro b { font: 400 1.3rem/1.2 var(--serifa); }
+.outro small { font-size: 14px; line-height: 1.45; color: var(--marfim-suave); }
+.imovel-item:focus-visible, .outro:focus-visible { outline: 2px solid var(--laranja-claro); outline-offset: 4px; }
+@media (hover: hover) {
+  .imovel-item:hover .imovel-foto img { transform: scale(1.04); }
+  .outro:hover b { text-decoration: underline; text-decoration-color: var(--laranja); text-decoration-thickness: 1px; text-underline-offset: 5px; }
+}
+@media (min-width: 700px) { .imoveis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .imoveis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* --- celular: a conversa presa ao pé da tela ------------------------------------------ */
+@media (max-width: 760px) {
+  /* listas de aluguel: um botão na largura da tela, com o convite da página */
+  .pagina-capa .barra-mobile.barra-mobile--larga { left: 14px; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .pagina-capa .barra-mobile--larga .btn {
+    width: 100%; height: auto; min-height: 52px; padding: 0 16px; border-radius: 2px;
+    background: var(--laranja); color: var(--tinta-laranja); box-shadow: 0 8px 28px rgba(0,0,0,.7);
+    font: 600 12.5px/1.2 var(--sans); letter-spacing: .14em; text-transform: uppercase;
+  }
+  .pagina-capa .barra-mobile--larga .btn::after { display: none; }
+  /* ficha: o valor e a visita, com o mesmo botão reto */
+  .pagina-ficha .barra-mobile .btn {
+    border-radius: 2px; background: var(--laranja); color: var(--tinta-laranja);
+    font: 600 12.5px/1.2 var(--sans); letter-spacing: .14em; text-transform: uppercase;
+  }
+  .barra-mobile .btn::before { display: none; }
+  .pagina-ficha .barra-mobile-custo strong { font: 400 1.3rem/1.1 var(--serifa); letter-spacing: 0; }
+}
+
+/* ==========================================================================
+   A PELE NAS PEÇAS QUE JÁ EXISTIAM
+   ========================================================================== */
+
+/* --- títulos: serifa fina, caixa de frase, tamanho por largura de tela ----------- */
+h1, h2, h3 { font-family: var(--serifa); font-weight: 400; letter-spacing: -.01em; }
+html body .bloco-titulo, html body .pagina-titulo {
+  font: 300 clamp(2.1rem, 7.4vw, 3.8rem)/1.06 var(--serifa); letter-spacing: -.01em;
+  text-transform: none; white-space: normal; text-wrap: balance;
+}
+html body .bloco-titulo--menor { font-size: clamp(1.95rem, 6.2vw, 3.1rem); }
+/* styles.css aperta a entrelinha deste título com três classes: aqui vale a mesma das outras páginas */
+html body .pagina-alugar .como .bloco-titulo { line-height: 1.06; }
+html body .folha .bloco-titulo { font-size: clamp(1.9rem, 6vw, 2.8rem); }
+html body .ficha-h1 .pagina-titulo { font-size: clamp(2.3rem, 9.4vw, 4.6rem); }
+.bloco-titulo em, .pagina-titulo em { color: inherit; }
+/* a linha tem folga embaixo: a serifa tem perna (g, p, ç) e a linha esconde o que sobra */
+.ln { padding: .1em 0 .16em; margin-top: -.12em; }
+.bloco-apoio { font-size: 1rem; }
+
+/* --- números e nomes que eram Archivo em caixa alta ------------------------------- */
+.etapa h3, .rubrica-nome b, .folha-h, .tira-fim b, .tambem b,
+.pagina-capa .duvida summary {
+  font-family: var(--serifa); font-weight: 400; letter-spacing: -.005em; text-transform: none;
+}
+.etapa h3 { font-size: clamp(1.4rem, 5.6vw, 1.7rem); line-height: 1.1; }
+.rubrica-nome b { font-size: clamp(1.3rem, 5vw, 1.7rem); line-height: 1.1; white-space: normal; }
+.folha-h { font-size: clamp(1.4rem, 5vw, 1.7rem); line-height: 1.15; }
+.tira-fim b { font-size: clamp(1.9rem, 7.6vw, 2.8rem); line-height: 1.05; }
+.tambem b { font-size: 1.7rem; line-height: 1.1; }
+.pagina-capa .duvida summary { font-size: clamp(1.14rem, 4.6vw, 1.36rem); line-height: 1.25; }
+.medida dd, .folha .conta-linha dd, .tira-conta b, .entrada-botao b {
+  font-family: var(--serifa); font-weight: 400; letter-spacing: 0;
+}
+.medida dd, .folha .conta-linha dd { font-size: 1.24rem; }
+.medida--palavra dd, .folha .conta-linha dd.em-palavra, .folha .medida--palavra dd,
+.medida--longa dd, .folha .medida--longa dd { font-family: var(--sans); font-weight: 500; }
+.medida dt, .folha .conta-linha dt, .folha .medida dt, .valor-rotulo, .folha .conta-legenda,
+.trilha, .ficha-tipo, .tira-conta, .tira-fim-sobre, .etapa-n, .form-pele .form-campo label, .entrada-botao {
+  font-weight: 600; font-size: 12px; letter-spacing: .14em;
+}
+/* preço: serifa, e é onde o laranja mora */
+.ficha-preco { font: 400 clamp(1.9rem, 8.4vw, 3rem)/1.05 var(--serifa); letter-spacing: -.01em; color: var(--laranja); }
+.valor-total, .folha .conta-total strong { font-family: var(--serifa); font-weight: 400; letter-spacing: -.01em; color: var(--laranja); }
+@media (max-width: 899px) { .folha .entrada-conta .conta-total strong { font-size: clamp(2.6rem, 12vw, 3.2rem); } }
+
+/* --- etiqueta: texto laranja pequeno, não caixa (só aparece quando acrescenta algo) --- */
+.etiqueta { padding: 0; background: none; color: var(--laranja); font: 600 11.5px/1.3 var(--sans); letter-spacing: .12em; }
+
+/* --- ficha: em cima o rótulo repete a placa (Alugar · Para morar); depois o nome e,
+       abaixo dele, onde fica (a ordem da prévia) ---------------------------------------- */
+.ficha-id { display: flex; flex-direction: column; }
+.trilha { gap: 0 8px; margin-bottom: 0; color: var(--marfim-suave); }
+.trilha a { color: var(--marfim-suave); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 5px; }
+.trilha a:hover { color: var(--marfim); text-decoration-color: var(--fio-claro); }
+@media (max-width: 599px) { .trilha i:last-of-type { display: inline; } }
+.ficha-h1 { margin: 0; }
+.ficha-rotulo { order: 3; display: grid; gap: 6px; margin-top: 10px; }
+.ficha-tipo { font: 500 15px/1.45 var(--sans); letter-spacing: 0; text-transform: none; color: var(--marfim-suave); }
+.ficha-topo { padding-top: clamp(8px, 1.4vw, 20px); }
+/* nome curto cabe numa linha só; nome comprido quebra sozinho */
+.ficha-h1 .pagina-titulo .ln { display: inline-block; vertical-align: top; }
+/* celular: a ordem da prévia. Primeiro as fotos (mais baixas, para o nome e o lugar
+   aparecerem na primeira tela), depois o rótulo, o nome, onde fica e o preço */
+@media (max-width: 899px) {
+  .ficha-topo { padding-top: 0; }
+  .ficha-topo .tira { order: -1; margin-top: 0; --alt: min(38svh, 320px); }
+  .ficha-topo .ficha-id { padding-top: 16px; }
+  html body .ficha-h1 .pagina-titulo { font-size: clamp(2rem, 8.6vw, 3.4rem); }
+}
+/* ...e a visita presa ao pé da tela desde a primeira tela: enquanto o preço do topo está
+   à vista a barra leva só o botão (o preço não aparece duas vezes); ela continua saindo
+   quando outro botão de conversa, as dúvidas ou o fecho estão na tela */
+@media (max-width: 760px) {
+  .preco-a-vista .pagina-ficha .barra-mobile { transform: none; }
+  .preco-a-vista .pagina-ficha .barra-mobile-custo { display: none; }
+  .preco-a-vista .pagina-ficha .barra-mobile .btn { flex: 1; }
+  .cta-a-vista .pagina-ficha .barra-mobile, .sem-flutuante .pagina-ficha .barra-mobile { transform: translateY(220%); }
+}
+
+/* --- fotos sem corte de telhado ------------------------------------------------------- */
+.tira-quadro, .folha-foto, .local-mapa { --corte: var(--reto); }
+.rubrica-foto, .js .folha .rubrica[data-reveal] .rubrica-foto,
+.js .folha .rubrica[data-reveal].in-view .rubrica-foto { clip-path: none; }
+.tira-seta, .tira-tocar i { border-radius: 2px; }
+/* último quadro da rua de fotos: um convite discreto, sem bloco laranja */
+.tira-fim a, .tira-fim a .tira-fim-sobre { color: var(--marfim); }
+.tira-fim a { background: var(--preto-suave); box-shadow: inset 0 0 0 1px var(--fio); }
+.tira-fim a::before { content: none; }
+.tira-fim a .tira-fim-acao::after, .tira-fim a:hover .tira-fim-acao::after, .tira-fim a:active .tira-fim-acao::after,
+.tira-fim a:focus-visible .tira-fim-acao::after { color: var(--laranja); }
+.tira-fim a:hover, .tira-fim a:active, .tira-fim a:focus-visible,
+.tira-fim a:hover .tira-fim-sobre, .tira-fim a:active .tira-fim-sobre, .tira-fim a:focus-visible .tira-fim-sobre { color: var(--marfim); }
+@media (hover: hover) { .tira-fim a:hover { box-shadow: inset 0 0 0 1px var(--laranja); } }
+
+/* --- a folha deixa de ser papel: mesma página escura, linhas de 1px ------------------ */
+.folha, .pagina-ficha {
+  --papel: var(--preto); --tinta: var(--marfim); --tinta-2: var(--texto-2); --tinta-suave: var(--marfim-suave);
+  --linha-papel: var(--fio); --laranja-fundo: var(--laranja);
+}
+.folha { margin-top: clamp(40px, 6vw, 80px); border-top: 1px solid var(--fio); }
+.como--so { padding-bottom: clamp(60px, 6.4vw, 92px); }
+.como--so + .folha { margin-top: 0; border-top: 0; }
+.folha-telhado { display: none; }
+.folha :focus-visible { outline-color: var(--laranja-claro); }
+.pagina-capa .folha .duvida summary:hover { color: var(--laranja-claro); }
+.folha .conta-regua { height: 1px; background: var(--fio-claro); }
+@media (max-width: 899px) { .folha .entrada-conta .conta-linhas { border-top: 1px solid var(--fio-claro); } }
+.js .folha-pe .fio::after { background: var(--laranja); }
+html:not(.js) .folha-pe .fio { height: 1px; background: var(--fio-claro); }
+.folha-aviso { background: rgba(235,99,22,.12); }
+.folha .rubrica-link { text-decoration-color: var(--fio-claro); }
+.local-mapa { background: #e9e5de; }
+/* conta de entrada: a linha escolhida ganha o risco laranja, sem encher de cor */
+.entrada-botao::before { inset: auto 0 -1px 0; height: 2px; background: var(--laranja); transform: scaleX(0); transform-origin: left; }
+.entrada-botao[aria-pressed="true"]::before { transform: none; }
+.entrada-botao[aria-pressed="true"], .entrada-botao[aria-pressed="true"] b { color: var(--marfim); }
+.entrada-botao[aria-pressed="true"] b small { color: var(--marfim-suave); }
+@media (max-width: 899px) { .entrada-botao::before { inset: auto 0 -1px 0; } }
+@media (hover: hover) {
+  .entrada-botao:hover, .entrada-botao[aria-pressed="true"]:hover { color: var(--marfim); }
+  .entrada-botao:not([aria-pressed="true"]):hover::before { transform: scaleX(.12); }
+}
+
+/* --- rua de fotos no celular: todas na mesma altura (sem telhado, altura desigual
+       virava um vão embaixo da foto deitada; o toque continua mostrando a foto inteira) --- */
+@media (max-width: 899px) { .tira-quadro { min-height: var(--alt); } }
+.entrada-botao b { text-transform: none; }
+
+/* --- fio entre blocos: 1px ---------------------------------------------------------------- */
+.js .fio::after, .js .etapa:first-child::before { top: 0; height: 1px; }
+html:not(.js) .etapa:first-child { border-top: 1px solid var(--fio-claro); }
+html:not(.js) .ficha-passeio .fio { height: 1px; background: var(--fio-claro); }
+.como, .dono { background: var(--preto); border-top: 1px solid var(--fio); }
+
+/* --- páginas que ainda usam a pele anterior (sobre, anunciar, privacidade, catálogo) -- */
+.pagina-clara .cabeca-pagina h1, .pagina-clara .secao h2 { font-weight: 300; }
+/* o botão de conversa dessas páginas era verde: fica laranja, como o botão principal do site */
+.btn-wa, .btn-wa:hover { background: var(--laranja); color: var(--tinta-laranja); }

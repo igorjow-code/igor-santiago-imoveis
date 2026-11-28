@@ -40,7 +40,7 @@
     "min": 1500,
     "max": 3000
   },
-  "resposta_prometida": "1 dia útil",
+  "resposta_prometida": "Atendimento imediato",
   "mensagem_whatsapp_comercial": "Olá, Igor. Quero agendar uma conversa para alugar uma sala ou ponto comercial.",
   "mensagem_whatsapp_administracao": "Olá, Igor. Sou proprietário e quero agendar uma conversa sobre administração do meu imóvel.",
   "privacidade_revisada": true,

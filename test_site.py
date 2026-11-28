@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from datetime import date, timedelta
 from html import unescape
@@ -126,112 +127,184 @@ class SiteTests(unittest.TestCase):
                 self.assertNotIn(imovel['slug'], lista)
         self.assertIn('Compra e venda de imóveis', b.jsonld(self.corretor, self.imoveis, 'imoveis.html', []))
 
-    def test_capa_so_tem_venda_e_aluguel_fica_nas_paginas_de_aluguel(self):
+    def test_entrada_tem_so_as_duas_portas_e_nenhuma_lista(self):
+        # Duas portas (28/11/2026): a entrada é uma escolha só, Comprar ou Alugar. Nenhum
+        # imóvel é listado nela; as listas moram atrás de cada porta.
         capa = b.pagina_home(self.corretor, self.imoveis)
-        self.assertIn('pagina-capa', capa)
+        self.assertIn('class="pagina-home pagina-capa"', capa)
         self.assertNotIn('class="card', capa)
         self.assertNotIn('quero-alugar', capa)
-        vendas = [i for i in self.imoveis if i['operacao'] == 'venda' or i.get('preco_venda')]
-        alugueis = [i for i in self.imoveis if i['operacao'] == 'locacao' and not i.get('preco_venda')]
-        self.assertTrue(vendas and alugueis)
-        for imovel in vendas:
-            self.assertIn(f'href="imovel/{imovel["slug"]}.html"', capa)
-        for imovel in alugueis:
+        self.assertEqual(capa.count('<a class="metade '), 2)
+        self.assertIn('<a class="metade metade--comprar metade--sem-foto" href="comprar/">', capa)
+        self.assertIn('<a class="metade metade--alugar metade--sem-foto" href="alugar/">', capa)
+        for imovel in self.imoveis:
             self.assertNotIn(f'imovel/{imovel["slug"]}.html', capa)
-        # a capa só aponta para o aluguel, com o menor custo calculado dos dados
-        for finalidade, pagina in (('residencial', 'alugar-residencial.html'), ('comercial', 'alugar-sala-comercial.html')):
-            menor, _ = b.menor_aluguel(self.imoveis, finalidade)
-            self.assertIn(f'href="{pagina}"', capa)
-            self.assertIn(b.moeda(menor), capa)
+        # a capa é a própria escolha: sem placa no topo e sem botão preso ao pé da tela
+        self.assertNotIn('class="placa"', capa)
+        self.assertNotIn('barra-mobile', capa)
+        self.assertEqual(capa.count('<h1'), 1)
+        # a promessa de atendimento e o CRECI ficam no pé da entrada
+        self.assertIn(f'{self.corretor["resposta_prometida"]} · {self.corretor["creci"]}', capa)
+        # atrás da porta Alugar vem a segunda pergunta: uma escolha por tela, contada dos dados
+        escolha = b.pagina_alugar_escolha(self.corretor, self.imoveis)
+        self.assertEqual(escolha.count('<a class="caminho"'), 2)
+        self.assertIn('<a href="../alugar/" aria-current="page">Alugar</a>', escolha)
+        self.assertNotIn('class="subportas"', escolha)   # a página é a escolha: sem segunda linha
+        self.assertNotIn('imovel/', escolha)
+        self.assertNotIn('barra-mobile', escolha)
+        alugueis = [i for i in self.imoveis if i['operacao'] == 'locacao' and not i.get('preco_venda')]
+        self.assertTrue(alugueis)
+        for finalidade in ('residencial', 'comercial'):
+            lista = b.para_alugar(self.imoveis, finalidade)
+            contagem = b.contagem_aluguel(self.imoveis, finalidade)
+            self.assertIn(f'href="../{b.ROTAS[finalidade]}"', escolha)
+            self.assertIn(b.e(contagem), escolha)
+            self.assertTrue(contagem.startswith(f'{len(lista)} '))
+            self.assertIn(b.moeda(min(b.custo_mensal(i) for i in lista)), contagem)
             segmento = b.pagina_segmento(self.corretor, self.imoveis, finalidade)
             self.assertIn('id="quero-alugar"', segmento)
             for imovel in alugueis:
                 self.assertEqual(f'imovel/{imovel["slug"]}.html' in segmento, imovel['finalidade'] == finalidade)
-        # ordem: do maior para o menor valor de venda
-        posicoes = [capa.index(f'href="imovel/{i["slug"]}.html"') for i in b.a_venda(self.imoveis)]
-        self.assertEqual(posicoes, sorted(posicoes))
+        self.assertEqual(b.contagem_aluguel([], 'residencial'), b.ESCOLHA['vazio'])
+        sala = dict(operacao='locacao', finalidade='comercial', tipo='Sala comercial', preco=2400)
+        self.assertEqual(b.contagem_aluguel([sala], 'comercial'), '1 sala comercial, R$ 2.400 por mês')
+        self.assertEqual(b.contagem_aluguel([sala, dict(sala, preco=1900)], 'comercial'),
+                         '2 pontos comerciais, a partir de R$ 1.900 por mês')
+        moradia = dict(sala, finalidade='residencial', tipo='Apartamento')
+        self.assertEqual(b.contagem_aluguel([moradia, dict(moradia, preco=1600), dict(moradia, preco=3100)], 'residencial'),
+                         '3 imóveis, a partir de R$ 1.600 por mês')
 
-    def test_capa_sem_foto_nao_prende_palco_nem_inventa_imagem(self):
+    def test_entrada_sem_foto_nao_inventa_imagem(self):
         capa = b.pagina_home(self.corretor, self.imoveis)
-        self.assertIn('abre--sem-foto', capa)
-        self.assertNotIn('<image ', capa)
-        self.assertNotIn('class="destaque"', capa)
-        self.assertNotIn('class="linha-foto"', capa)
-        self.assertIn('<h1 style="--larg:', capa)
+        self.assertEqual(capa.count('metade--sem-foto'), 2)
+        entrada = capa.split('<section class="escolha"', 1)[1].split('</section>', 1)[0]
+        self.assertNotIn('<img', entrada)
+        self.assertNotIn('rel="preload" as="image"', capa)
+        self.assertIn('<h1 class="so-leitor" id="t-pagina">', capa)
 
-    def test_capa_com_foto_passeio_e_tela_sem_movimento(self):
+    def test_entrada_com_foto_real_nas_duas_metades_e_tela_sem_movimento(self):
         with tempfile.TemporaryDirectory() as pasta:
-            ficha = Path(pasta) / 'casa' / 'ficha.md'
-            fotos = ficha.parent / 'fotos-tratadas'
-            fotos.mkdir(parents=True)
-            (fotos / '01-fachada.webp').write_bytes(
-                b'RIFF\x00\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00' + b'\x00\x00\x00\x00'
-                + (1209).to_bytes(3, 'little') + (1599).to_bytes(3, 'little'))
+            def com_foto(nome):
+                ficha = Path(pasta) / nome / 'ficha.md'
+                fotos = ficha.parent / 'fotos-tratadas'
+                fotos.mkdir(parents=True)
+                (fotos / '01-fachada.webp').write_bytes(
+                    b'RIFF\x00\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00' + b'\x00\x00\x00\x00'
+                    + (1209).to_bytes(3, 'little') + (1599).to_bytes(3, 'little'))
+                return ficha
             casa = dict(next(i for i in self.imoveis if i['operacao'] == 'venda'),
                         slug='casa-teste', destaque=True, area=236.91, area_terreno=200,
                         passeio_url='https://passeio.example.invalid/', foco_capa='50% 46%',
-                        _arquivo=ficha)
-            capa = b.pagina_home(self.corretor, [casa] + self.imoveis)
-            # com movimento: máscara SVG; sem movimento ou sem JS: a mesma foto num <img> comum
-            self.assertIn('<img class="abre-foto" src="assets/imoveis/casa-teste/01-fachada.webp" width="1210" height="1600"', capa)
-            self.assertIn('<image href="assets/imoveis/casa-teste/01-fachada.webp"', capa)
-            self.assertIn('data-foto-l="1210" data-foto-a="1600" data-foco="50% 46%"', capa)
+                        _arquivo=com_foto('casa'))
+            # o aluguel de maior custo do mês é o primeiro da lista de morar: é a foto de Alugar
+            apto = dict(next(i for i in self.imoveis if i['operacao'] == 'locacao' and i['finalidade'] == 'residencial'),
+                        slug='apto-teste', preco=90000, _arquivo=com_foto('apto'))
+            capa = b.pagina_home(self.corretor, [casa, apto] + self.imoveis)
+            # Comprar: a casa em destaque da vitrine, com o foco da ficha e prioridade de carga
+            self.assertIn('<img src="assets/imoveis/casa-teste/01-fachada.webp" alt="" width="1210" height="1600" '
+                          'style="object-position:50% 46%" fetchpriority="high" decoding="async" />', capa)
+            # Alugar: foto real de um imóvel de aluguel, nunca imagem de demonstração
+            self.assertIn('<img src="assets/imoveis/apto-teste/01-fachada.webp" alt="" width="1210" height="1600" '
+                          'style="object-position:50% 50%" decoding="async" />', capa)
+            self.assertNotIn('metade--sem-foto', capa)
+            self.assertEqual(capa.count('fetchpriority="high"'), 2)   # a foto e o preload dela
             self.assertIn('<link rel="preload" as="image" href="assets/imoveis/casa-teste/01-fachada.webp" fetchpriority="high" />', capa)
-            self.assertIn('236,91 m² construídos · terreno de 200 m²', capa)
-            self.assertEqual(capa.count('href="https://passeio.example.invalid/" target="_blank" rel="noopener"'), 3)
+            # a entrada não leva ao passeio nem à ficha: só às duas portas
+            self.assertNotIn('passeio.example.invalid', capa)
+            self.assertNotIn('imovel/casa-teste.html', capa)
             pagina_ficha = b.pagina_imovel(self.corretor, casa, [casa])
             self.assertIn('href="https://passeio.example.invalid/"', pagina_ficha)
-            self.assertIn('<span class="etiqueta">À venda</span>', pagina_ficha)
+            self.assertIn('<a href="../comprar/" aria-current="true">Comprar</a>', pagina_ficha)
             self.assertNotIn('Para alugar', pagina_ficha)
             self.assertRegex(pagina_ficha, r'<title>[^<]* à venda[^<]*</title>')
-        css = (b.ASSETS / 'styles.css').read_text(encoding='utf-8')
-        # nada da capa nasce invisível fora do modo .js (movimento reduzido não recebe .js)
-        capa_css = re.sub(r'/\*.*?\*/', '', css.split('CAPA — redesenho', 1)[1], flags=re.S)
-        achadas = 0
-        for regra in re.findall(r'([^{}]+)\{([^{}]*opacity:\s*0[;\s}][^{}]*)\}', capa_css):
-            seletores = [s.strip() for s in regra[0].split(',')]
-            if all(re.fullmatch(r'from|to|[\d.]+%', s) for s in seletores):
-                continue  # passo de @keyframes: só roda dentro de regra .js
-            achadas += 1
-            self.assertTrue(all(s.startswith('.js ') or '.nav' in s or '.topo' in s for s in seletores), regra[0])
-        self.assertGreater(achadas, 3)
+        # nada nasce invisível fora do modo .js (movimento reduzido não recebe .js): vale para a
+        # pele "Marca forte" (styles.css) e para a pele das duas portas (duas-portas.css)
+        for arquivo, corte, minimo in (('styles.css', 'CAPA — redesenho', 3), ('duas-portas.css', 'DUAS PORTAS', 0)):
+            css = (b.ASSETS / arquivo).read_text(encoding='utf-8')
+            trecho = re.sub(r'/\*.*?\*/', '', css.split(corte, 1)[1], flags=re.S)
+            achadas = 0
+            for regra in re.findall(r'([^{}]+)\{([^{}]*opacity:\s*0[;\s}][^{}]*)\}', trecho):
+                seletores = [s.strip() for s in regra[0].split(',')]
+                if all(re.fullmatch(r'from|to|[\d.]+%', s) for s in seletores):
+                    continue  # passo de @keyframes: só roda dentro de regra .js
+                achadas += 1
+                self.assertTrue(all(s.startswith('.js ') or '.nav' in s or '.topo' in s for s in seletores),
+                                f'{arquivo}: {regra[0]}')
+            self.assertGreater(achadas, minimo, arquivo)
 
-    def test_comprar_lista_so_o_que_esta_a_venda_com_a_pele_nova(self):
+    def test_comprar_e_a_vitrine_uma_casa_por_tela(self):
         pagina = b.pagina_comprar(self.corretor, self.imoveis)
         self.assertIn('class="pagina-capa pagina-interna pagina-comprar"', pagina)
         self.assertNotIn('class="card', pagina)
-        self.assertIn('<a href="comprar.html" class="ativo">Comprar</a>', pagina)
-        vendas = b.a_venda(self.imoveis)
+        # a placa do topo marca a porta em que a pessoa está
+        self.assertIn('<a href="../comprar/" aria-current="page">Comprar</a><a href="../alugar/">Alugar</a>', pagina)
+        self.assertNotIn('class="subportas"', pagina)
+        self.assertNotIn('barra-mobile', pagina)
+        vendas = b.vitrine_venda(self.imoveis)
         alugueis = [i for i in self.imoveis if i['operacao'] == 'locacao' and not i.get('preco_venda')]
         self.assertTrue(vendas and alugueis)
+        self.assertEqual(pagina.count('<article class="casa'), len(vendas))
         for imovel in vendas:
             self.assertIn(f'id="v-{imovel["slug"]}"', pagina)
-            self.assertIn(f'href="imovel/{imovel["slug"]}.html"', pagina)
+            self.assertIn(f'href="../imovel/{imovel["slug"]}.html"', pagina)
             self.assertIn(b.moeda(b.valor_venda(imovel)), pagina)
         for imovel in alugueis:
             self.assertNotIn(f'imovel/{imovel["slug"]}.html', pagina)
         posicoes = [pagina.index(f'id="v-{i["slug"]}"') for i in vendas]
         self.assertEqual(posicoes, sorted(posicoes))
-        # o menu e o rodapé de toda página apontam para a página nova
+        # depois da última casa, a tela que chama o proprietário
+        self.assertIn('<section class="casa-proxima"', pagina)
+        self.assertLess(posicoes[-1], pagina.index('class="casa-proxima"'))
+        self.assertIn(b.COMPRAR['dono_botao'], pagina)
+        # regra da vitrine: abaixo do valor mínimo o imóvel não entra na porta Comprar
+        barato = dict(vendas[-1], slug='venda-barata', preco=b.VITRINE_MINIMO - 1)
+        flex = dict(next(i for i in alugueis if i['finalidade'] == 'residencial'),
+                    slug='aluguel-ou-venda', preco_venda=370000)
+        todos = self.imoveis + [barato, flex]
+        com_baratos = b.pagina_comprar(self.corretor, todos)
+        self.assertNotIn('venda-barata', com_baratos)
+        self.assertNotIn('aluguel-ou-venda', com_baratos)
+        self.assertIn(flex, b.a_venda(todos))
+        self.assertNotIn(flex, b.vitrine_venda(todos))
+        self.assertIn(dict(barato, preco=b.VITRINE_MINIMO), b.vitrine_venda([dict(barato, preco=b.VITRINE_MINIMO)]))
+        # cada imóvel mora numa porta só: aluguel que também aceita compra fica em Alugar mesmo
+        # acima do valor mínimo (a ficha dele marca Alugar e volta para a lista de morar)
+        caro = dict(flex, slug='aluguel-ou-venda-caro', preco_venda=b.VITRINE_MINIMO + 100000)
+        self.assertNotIn(caro, b.vitrine_venda(todos + [caro]))
+        self.assertNotIn('aluguel-ou-venda-caro', b.pagina_comprar(self.corretor, todos + [caro]))
+        self.assertIn('id="v-aluguel-ou-venda-caro"', b.pagina_segmento(self.corretor, todos + [caro], 'residencial'))
+        self.assertEqual(b.secao_do_imovel(caro)[:2], ('alugar', 'residencial'))
+        # ...o aluguel que também aceita compra fica na lista de morar, com a marca
+        morar = b.pagina_segmento(self.corretor, todos, 'residencial')
+        self.assertIn('id="v-aluguel-ou-venda"', morar)
+        self.assertIn('<span class="imovel-marca">Também à venda · R$ 370.000</span>', morar)
+        # ...e a venda abaixo do mínimo, que não tem lista, é avisada no --check
+        self.assertTrue(any('fica fora da porta Comprar' in p for p in b.pendencias(self.corretor, [barato])))
+        self.assertFalse(any('fica fora da porta Comprar' in p for p in b.pendencias(self.corretor, vendas)))
+        # o rodapé de toda página aponta para as portas novas; nenhum endereço antigo sobra
         capa = b.pagina_home(self.corretor, self.imoveis)
-        self.assertIn('<a href="comprar.html">Comprar</a>', capa)
-        self.assertNotIn('index.html#a-venda', capa)
-        # dados estruturados: a lista e o serviço de venda moram em comprar.html
+        self.assertIn('<a href="comprar/">Comprar</a>', capa)
+        for antigo in b.REDIRECIONAMENTOS:
+            self.assertNotIn(antigo, capa)
+            self.assertNotIn(antigo, pagina)
+        # dados estruturados: a lista e o serviço de venda moram em comprar/
         grafo = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', pagina, re.S)[1])['@graph']
         lista = next(no for no in grafo if no['@type'] == 'ItemList')
         self.assertEqual(lista['numberOfItems'], len(vendas))
         self.assertEqual([i['url'].rsplit('/', 1)[1] for i in lista['itemListElement']],
                          [f'{i["slug"]}.html' for i in vendas])
-        etapas = next(no for no in grafo if no['@type'] == 'HowTo')['step']
+        etapas = next(no for no in grafo if no['@type'] == 'HowTo')
+        self.assertTrue(etapas['@id'].endswith('/comprar/#como-funciona'))
         visiveis = re.findall(r'<li class="etapa"[^>]*><span class="etapa-n">\d\d</span><h3>(.*?)</h3><p>(.*?)</p></li>', pagina)
-        self.assertEqual([(unescape(n), unescape(x)) for n, x in visiveis], [(s['name'], s['text']) for s in etapas])
-        self.assertEqual(len(etapas), 4)
+        self.assertEqual([(unescape(n), unescape(x)) for n, x in visiveis], [(s['name'], s['text']) for s in etapas['step']])
+        self.assertEqual(len(etapas['step']), 4)
         servico = next(no for no in grafo if no['@id'].endswith('/#venda'))
-        self.assertTrue(servico['url'].endswith('/comprar.html'))
+        self.assertTrue(servico['url'].endswith('/comprar/'))
+        self.assertIn('<link rel="canonical" href="https://igorsantiagoimoveis.com.br/comprar/" />', pagina)
         # CRECI na página, além do rodapé
         self.assertGreaterEqual(pagina.count(self.corretor['creci']), 3)
 
-    def test_comprar_cartaz_com_passeio_sem_passeio_e_pagina_vazia(self):
+    def test_tela_de_casa_com_passeio_sem_passeio_e_pagina_vazia(self):
         with tempfile.TemporaryDirectory() as pasta:
             ficha = Path(pasta) / 'casa' / 'ficha.md'
             fotos = ficha.parent / 'fotos-tratadas'
@@ -241,46 +314,61 @@ class SiteTests(unittest.TestCase):
                     b'RIFF\x00\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00' + b'\x00\x00\x00\x00'
                     + (1209).to_bytes(3, 'little') + (1599).to_bytes(3, 'little'))
             base = next(i for i in self.imoveis if i['operacao'] == 'venda')
-            casa = dict(base, slug='casa-teste', destaque=True, area=236.91, area_terreno=200,
-                        passeio_url='https://passeio.example.invalid/', fotos_cartaz=['05', '03', '02'],
-                        _arquivo=ficha)
-            cartaz = b.cartaz_imovel(self.corretor, casa)
-            self.assertIn('cartaz--destaque', cartaz)
-            self.assertIn('cartaz--com-trio', cartaz)
-            self.assertEqual(cartaz.count('class="vitrine-quadro"'), 3)
-            # as três fotos de dentro saem na ordem pedida na ficha, e nunca repetem a fachada
-            ordem = re.findall(r'casa-teste/(\d\d)-', cartaz.split('class="vitrine"', 1)[1])
-            self.assertEqual(ordem, ['05', '03', '02'])
-            self.assertIn('5 fotos reais na ficha', cartaz)
-            self.assertEqual(cartaz.count('href="https://passeio.example.invalid/" target="_blank" rel="noopener"'), 2)
-            # o botão cheio é o passo mais rico (passeio); o de contorno é sempre a visita
-            self.assertIn('>Passear pela casa</a><a class="bt bt-fino" href="https://wa.me/', cartaz)
-            self.assertIn('>Agendar visita</a>', cartaz)
-            self.assertIn('<span class="etiqueta"', cartaz)
-            self.assertNotIn('À venda ·', cartaz)   # a página já diz "à venda" no título
-            self.assertIn('<dt>Área construída</dt><dd>236,91 m²</dd>', cartaz)
-            self.assertEqual(cartaz.count('fetchpriority="high"'), 1)
-            self.assertEqual(b.cartaz_imovel(self.corretor, casa, 1).count('fetchpriority="high"'), 0)
-            # sem passeio: a ficha é o passo principal e a visita vai para o WhatsApp
-            sem = b.cartaz_imovel(self.corretor, dict(casa, passeio_url=''))
-            self.assertNotIn('vitrine', sem)
-            self.assertIn('>Ver a ficha · 5 fotos</a><a class="bt bt-fino" href="https://wa.me/', sem)
-            self.assertNotIn('cartaz-legenda', sem)   # um caminho só para a ficha
+            casa = dict(base, slug='casa-teste', tipo='Casa', destaque=True, area=236.91, area_terreno=200,
+                        passeio_url='https://passeio.example.invalid/', titulo_capa='Casa de | 4 suítes',
+                        foco_capa='50% 46%', _arquivo=ficha)
+            tela = b.tela_casa(self.corretor, casa)
+            self.assertIn('<article class="casa" id="v-casa-teste" aria-labelledby="c-casa-teste">', tela)
+            self.assertIn('<h2 id="c-casa-teste">Casa de 4 suítes</h2>', tela)
+            self.assertIn(f'<p class="sobre-linha">À venda · {casa["bairro"]} · {casa["cidade"]}</p>', tela)
+            self.assertIn('<p class="casa-medidas">236,91 m² construídos · terreno de 200 m²</p>', tela)
+            self.assertIn(f'<p class="preco">{b.moeda(casa["preco"])}</p>', tela)
+            self.assertIn('style="object-position:50% 46%"', tela)
+            # o botão cheio é o passo mais rico (passeio); o de contorno é sempre a visita;
+            # com passeio, a ficha continua a um toque, num link discreto
+            self.assertIn('>Entrar na casa</a><a class="bt bt-fino" href="https://wa.me/', tela)
+            self.assertEqual(tela.count('href="https://passeio.example.invalid/" target="_blank" rel="noopener"'), 1)
+            self.assertIn('>Agendar visita</a>', tela)
+            self.assertIn('<a href="imovel/casa-teste.html">Ficha e 5 fotos</a>', tela)
+            # a mensagem do WhatsApp diz de qual imóvel a pessoa veio
+            self.assertIn(b.e(b.wa_compra(self.corretor, casa)), tela)
+            self.assertIn(b.quote(f'"{casa["titulo"]}", à venda por {b.moeda(casa["preco"])}'),
+                          b.wa_compra(self.corretor, casa))
+            self.assertEqual(tela.count('fetchpriority="high"'), 1)
+            self.assertEqual(b.tela_casa(self.corretor, casa, 1).count('fetchpriority="high"'), 0)
+            # a página mora numa pasta: foto e ficha saem com o caminho de volta à raiz
+            dentro = b.tela_casa(self.corretor, casa, 0, '../')
+            self.assertIn('src="../assets/imoveis/casa-teste/01-fachada.webp"', dentro)
+            self.assertIn('<a href="../imovel/casa-teste.html">', dentro)
+            # sem passeio: a ficha é o passo principal (um caminho só) e a visita vai para o WhatsApp
+            sem = b.tela_casa(self.corretor, dict(casa, passeio_url=''))
+            self.assertIn('<a class="bt bt-cheio" href="imovel/casa-teste.html">Ver a ficha · 5 fotos</a>'
+                          '<a class="bt bt-fino" href="https://wa.me/', sem)
+            self.assertNotIn('Ficha e 5 fotos', sem)
             self.assertIn('>Agendar visita</a>', sem)
+            # sem titulo_capa o nome da tela é o nome curto, e o bairro não se repete
+            self.assertIn('<h2 id="c-casa-teste">Vila Teste</h2>',
+                          b.tela_casa(self.corretor, dict(casa, titulo_capa='', nome_curto='Vila Teste')))
+            # reservado: nenhum convite de visita; a conversa é para ser avisado
+            reservado = b.tela_casa(self.corretor, dict(casa, situacao='reservado'))
+            self.assertIn('Reservado · ', reservado)
+            self.assertIn('>Avisar quando liberar</a>', reservado)
+            self.assertNotIn('Agendar visita', reservado)
             pagina = b.pagina_comprar(self.corretor, [casa] + self.imoveis)
             self.assertIn('Onde há passeio', pagina)
-            self.assertIn('<link rel="preload" as="image" href="assets/imoveis/casa-teste/01-fachada.webp" fetchpriority="high" />', pagina)
+            self.assertIn('<link rel="preload" as="image" href="../assets/imoveis/casa-teste/01-fachada.webp" fetchpriority="high" />', pagina)
         # imóvel sem foto não reserva bloco de imagem
-        sem_foto = b.cartaz_imovel(self.corretor, dict(base, _arquivo=None))
-        self.assertIn('cartaz--sem-foto', sem_foto)
+        sem_foto = b.tela_casa(self.corretor, dict(base, _arquivo=None))
+        self.assertIn('casa--sem-foto', sem_foto)
         self.assertNotIn('<img', sem_foto)
-        # catálogo sem nada à venda: a página existe, diz isso e mantém o convite
+        # catálogo sem nada à venda: a página existe, diz isso e mantém os convites
         alugueis = [i for i in self.imoveis if i['operacao'] == 'locacao' and not i.get('preco_venda')]
         vazia = b.pagina_comprar(self.corretor, alugueis)
         self.assertIn('Nenhum imóvel à venda publicado', vazia)
-        self.assertNotIn('class="cartaz', vazia)
+        self.assertNotIn('<article class="casa', vazia)
         self.assertNotIn('"ItemList"', vazia)
         self.assertNotIn('Onde há passeio', vazia)
+        self.assertIn('<section class="casa-proxima"', vazia)
         self.assertIn('class="bloco fecho"', vazia)
 
     def test_ficha_com_a_pele_nova_tira_folha_e_passeio(self):
@@ -302,11 +390,17 @@ class SiteTests(unittest.TestCase):
             for antiga in ('imovel-carrossel', 'recibo-ficha', 'class="selo', 'class="btn btn-principal"'):
                 self.assertNotIn(antiga, pagina)
             # menu, trilha visível e trilha dos dados estruturados apontam para a mesma lista
-            self.assertIn('<a href="../comprar.html" class="ativo">Comprar</a>', pagina)
-            self.assertIn('<a href="../comprar.html">Comprar</a><i aria-hidden="true">/</i><span>Jardim Teste</span>', pagina)
+            # placa do topo, rótulo da ficha e trilha dos dados estruturados apontam para a mesma lista
+            self.assertIn('<a href="../comprar/" aria-current="true">Comprar</a><a href="../alugar/">Alugar</a>', pagina)
+            self.assertNotIn('class="subportas"', pagina)
+            self.assertIn('<nav class="trilha" aria-label="Você está em"><a href="../comprar/">Comprar</a></nav>', pagina)
+            # a placa e o rótulo já dizem "comprar": a etiqueta só aparece quando acrescenta algo
+            self.assertNotIn('class="etiqueta"', pagina)
+            self.assertIn('<a class="rubrica-link" href="../comprar/">Ver os imóveis à venda</a>', pagina)
             grafo = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', pagina, re.S)[1])['@graph']
             trilha = next(no for no in grafo if no['@type'] == 'BreadcrumbList')['itemListElement']
-            self.assertTrue(trilha[1]['item'].endswith('/comprar.html'))
+            self.assertEqual([t['name'] for t in trilha], ['Início', 'Comprar', 'Jardim Teste'])
+            self.assertTrue(trilha[1]['item'].endswith('/comprar/'))
             self.assertEqual(trilha[2]['name'], 'Jardim Teste')
             # o nome grande e o título inteiro moram no mesmo <h1>
             h1 = re.search(r'<h1 class="ficha-h1"[^>]*>(.*?)</h1>', pagina, re.S)[1]
@@ -321,7 +415,7 @@ class SiteTests(unittest.TestCase):
             self.assertIn('foto 4 de 4', tira)
             self.assertIn('<link rel="preload" as="image" href="../assets/imoveis/casa-teste/01-fachada.webp" fetchpriority="high" />', pagina)
             # o botão cheio é o passo mais rico (passeio); o fim da tira e a faixa levam ao mesmo lugar
-            self.assertIn('>Passear pela casa</a><a class="bt bt-fino" href="https://wa.me/', pagina)
+            self.assertIn('>Entrar na casa</a><a class="bt bt-fino" href="https://wa.me/', pagina)
             self.assertEqual(pagina.count('href="https://passeio.example.invalid/" target="_blank" rel="noopener"'), 3)
             self.assertIn('class="tira-quadro tira-fim"', tira)
             # a faixa do passeio não repete as fotos que a pessoa acabou de ver na tira
@@ -355,8 +449,29 @@ class SiteTests(unittest.TestCase):
         aluguel = dict(next(i for i in self.imoveis if i['operacao'] == 'locacao' and i['finalidade'] == 'residencial'),
                        preco=1700, condominio=240, iptu=840, contas_inclusas=[], _arquivo=None)
         pagina = b.pagina_imovel(self.corretor, aluguel, [aluguel])
-        self.assertIn('<span class="etiqueta">Aluguel</span>', pagina)
-        self.assertIn('<a href="../alugar-residencial.html" class="ativo">Alugar</a>', pagina)
+        # a placa marca Alugar e, na segunda linha, Para morar; o rótulo da ficha repete o caminho
+        self.assertIn('<a href="../comprar/">Comprar</a><a href="../alugar/" aria-current="true">Alugar</a>', pagina)
+        self.assertIn('<div class="subportas"><a href="../alugar/morar/" aria-current="true">Para morar</a>'
+                      '<a href="../alugar/comercial/">Para o seu negócio</a></div>', pagina)
+        self.assertIn('<nav class="trilha" aria-label="Você está em"><a href="../alugar/">Alugar</a>'
+                      '<i aria-hidden="true">·</i><a href="../alugar/morar/">Para morar</a></nav>', pagina)
+        self.assertNotIn('class="etiqueta"', pagina)
+        # o voltar da ficha leva para a lista do mesmo tipo, nunca para outro
+        self.assertIn('<a class="rubrica-link" href="../alugar/morar/">Ver os outros imóveis para morar</a>', pagina)
+        grafo = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', pagina, re.S)[1])['@graph']
+        trilha = next(no for no in grafo if no['@type'] == 'BreadcrumbList')['itemListElement']
+        self.assertEqual([t['name'] for t in trilha][:3], ['Início', 'Alugar', 'Para morar'])
+        self.assertEqual([t['position'] for t in trilha], [1, 2, 3, 4])
+        self.assertTrue(trilha[2]['item'].endswith('/alugar/morar/'))
+        # aluguel que também aceita compra: continua na porta Alugar, a etiqueta diz as duas
+        # coisas e o título da aba não começa por "Aluguel"
+        duplo = b.pagina_imovel(self.corretor, dict(aluguel, preco_venda=370000, tipo='Apartamento',
+                                                    titulo='Apartamento mobiliado de 1 quarto no Santana Flex, Capuchinhos',
+                                                    bairro='Capuchinhos'), [aluguel])
+        self.assertIn('<span class="etiqueta">Aluguel ou venda</span>', duplo)
+        self.assertIn('<a href="../alugar/" aria-current="true">Alugar</a>', duplo)
+        self.assertIn('<title>Apartamento Santana Flex para alugar ou comprar – Capuchinhos, Feira de Santana</title>', duplo)
+        self.assertIn('Também à venda por R$ 370.000.', duplo)
         self.assertIn('data-total="2010" data-parcelas="3"', pagina)
         self.assertIn('IPTU dividido por 12', pagina)
         # sem parcela além do aluguel não há soma para animar nem nota sobre IPTU dividido
@@ -390,8 +505,10 @@ class SiteTests(unittest.TestCase):
             self.assertIn('Vídeo 01 · 0:47', tira)
             self.assertIn('2 vídeos', tira)
         comercial = dict(next(i for i in self.imoveis if i['finalidade'] == 'comercial'), _arquivo=None)
-        self.assertIn('<a href="../alugar-sala-comercial.html" class="ativo">Comercial</a>',
-                      b.pagina_imovel(self.corretor, comercial, [comercial]))
+        ficha_comercial = b.pagina_imovel(self.corretor, comercial, [comercial])
+        self.assertIn('<a href="../alugar/comercial/" aria-current="true">Para o seu negócio</a>', ficha_comercial)
+        self.assertIn('<a class="rubrica-link" href="../alugar/comercial/">Ver outros pontos para o seu negócio</a>',
+                      ficha_comercial)
         self.assertEqual(b.partir_nome('Parque Fonte das Águas'), ('Parque Fonte', 'das Águas'))
         self.assertEqual(b.partir_nome('Terra Azul'), ('Terra Azul',))
         # nada da ficha nasce invisível fora do modo .js (movimento reduzido não recebe .js)
@@ -418,7 +535,19 @@ class SiteTests(unittest.TestCase):
         pagina = b.pagina_segmento(self.corretor, imoveis, 'residencial')
         self.assertIn('class="pagina-capa pagina-interna pagina-alugar"', pagina)
         self.assertNotIn('class="card', pagina)
-        self.assertIn('<a href="alugar-residencial.html" class="ativo">Alugar</a>', pagina)
+        # a placa marca Alugar e, na segunda linha, Para morar (a página em que a pessoa está)
+        self.assertIn('<a href="../../comprar/">Comprar</a><a href="../../alugar/" aria-current="true">Alugar</a>', pagina)
+        self.assertIn('<div class="subportas"><a href="../../alugar/morar/" aria-current="page">Para morar</a>'
+                      '<a href="../../alugar/comercial/">Para o seu negócio</a></div>', pagina)
+        self.assertIn('<link rel="canonical" href="https://igorsantiagoimoveis.com.br/alugar/morar/"', pagina)
+        self.assertIn(f'<p class="sobre-linha">Alugar · {b.ALUGAR["residencial"]["rotulo"]}</p>', pagina)
+        # o título conta os imóveis por extenso
+        quantos = b.numero_extenso(len(lista))
+        self.assertIn(f'<h1 id="t-pagina">{quantos[:1].upper() + quantos[1:]} imóveis para morar</h1>', pagina)
+        self.assertEqual(pagina.count('<h1'), 1)
+        # no celular, o convite da página fica preso ao pé da tela, na largura
+        self.assertIn('<div class="barra-mobile barra-mobile--larga">', pagina)
+        self.assertIn(f'>{b.ALUGAR["residencial"]["barra"]}</a></div>', pagina)
         # só aluguel residencial, do maior para o menor custo do mês
         for imovel in imoveis:
             self.assertEqual(f'id="v-{imovel["slug"]}"' in pagina, imovel in lista)
@@ -426,10 +555,32 @@ class SiteTests(unittest.TestCase):
         self.assertEqual(custos, sorted(custos, reverse=True))
         posicoes = [pagina.index(f'id="v-{i["slug"]}"') for i in lista]
         self.assertEqual(posicoes, sorted(posicoes))
-        # o número grande do cartaz é o custo do mês, e o botão cheio leva à ficha
+        # cada imóvel é um item só: nome, custo do mês e a linha de apoio, e o item leva à ficha
+        self.assertEqual(pagina.count('<a class="imovel-item'), len(lista))
         for imovel in lista:
             self.assertIn(f'{b.moeda(b.custo_mensal(imovel))}<small>/mês</small>', pagina)
-            self.assertIn(f'href="imovel/{imovel["slug"]}.html"', pagina)
+            self.assertIn(f'id="v-{imovel["slug"]}" href="../../imovel/{imovel["slug"]}.html"', pagina)
+            self.assertIn(f'<span class="imovel-dados">{b.e(b.linha_aluguel(imovel))}</span>', pagina)
+        # sem foto real não há bloco de imagem (nada de demonstração)
+        self.assertNotIn('class="imovel-foto"', pagina)
+        # com foto real, o item mostra a foto com o caminho de volta à raiz; só o primeiro tem prioridade
+        with tempfile.TemporaryDirectory() as pasta:
+            ficha = Path(pasta) / 'apto' / 'ficha.md'
+            fotos = ficha.parent / 'fotos-tratadas'
+            fotos.mkdir(parents=True)
+            (fotos / '01-sala.webp').write_bytes(
+                b'RIFF\x00\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00' + b'\x00\x00\x00\x00'
+                + (799).to_bytes(3, 'little') + (599).to_bytes(3, 'little'))
+            com_foto = dict(lista[0], slug='apto-com-foto', _arquivo=ficha)
+            item = b.item_aluguel(com_foto, b.ALUGAR['residencial'], 0, '../../')
+            self.assertIn('<span class="imovel-foto"><img src="../../assets/imoveis/apto-com-foto/01-sala.webp" ', item)
+            self.assertIn('width="800" height="600"', item)
+            self.assertIn('fetchpriority="high"', item)
+            self.assertNotIn('imovel-item--sem-foto', item)
+            segundo = b.item_aluguel(com_foto, b.ALUGAR['residencial'], 1, '../../')
+            self.assertIn('loading="lazy"', segundo)
+            self.assertNotIn('fetchpriority', segundo)
+        self.assertNotIn('class="outro"', pagina)   # a linha "outro tamanho" é só do comercial
         # conta de entrada: primeiro aluguel + caução, só do imóvel que informou
         primeiro = lista[0]
         total = primeiro['preco'] * 3
@@ -444,6 +595,9 @@ class SiteTests(unittest.TestCase):
         self.assertEqual(pagina_dois.count('class="entrada-botao"'), 2)
         self.assertIn('Caução · 1 aluguel<', pagina_dois)
         self.assertIn('class="entrada-escolha" role="group" aria-label="Escolha o imóvel" hidden', pagina_dois)
+        # a conta de entrada leva à ficha com o caminho de volta à raiz (a página mora numa pasta)
+        self.assertIn(f'<a class="rubrica-link" href="../../imovel/{primeiro["slug"]}.html">', pagina)
+        self.assertIn('<a href="../../privacidade.html">Como meus dados são tratados</a>', pagina)
         # sem caucao_meses em nenhuma ficha a seção não aparece (nada é deduzido de texto livre)
         self.assertNotIn('data-entrada', b.pagina_segmento(self.corretor, self.imoveis, 'residencial'))
         # o formulário é o fecho da página; a página é assinada
@@ -472,14 +626,20 @@ class SiteTests(unittest.TestCase):
         pagina = b.pagina_segmento(self.corretor, imoveis, 'comercial')
         self.assertIn('class="pagina-capa pagina-interna pagina-alugar"', pagina)
         self.assertNotIn('class="card', pagina)
-        self.assertIn('<a href="alugar-sala-comercial.html" class="ativo">Comercial</a>', pagina)
-        self.assertIn('<link rel="canonical" href="https://igorsantiagoimoveis.com.br/alugar-sala-comercial.html"', pagina)
-        # só o aluguel comercial entra; um imóvel só não tem índice nem lista de escolha
+        self.assertIn('<div class="subportas"><a href="../../alugar/morar/">Para morar</a>'
+                      '<a href="../../alugar/comercial/" aria-current="page">Para o seu negócio</a></div>', pagina)
+        self.assertIn('<link rel="canonical" href="https://igorsantiagoimoveis.com.br/alugar/comercial/"', pagina)
+        # só o aluguel comercial entra; um imóvel só não tem lista de escolha
         for imovel in imoveis:
             self.assertEqual(f'id="v-{imovel["slug"]}"' in pagina, imovel is sala)
-        self.assertIn('Comercial · 1 imóvel', pagina)
-        self.assertEqual(pagina.count('<a href="#v-'), 1)   # o índice traz o custo do mês na primeira tela
+        self.assertIn('<p class="sobre-linha">Alugar · Para o seu negócio</p>', pagina)
+        self.assertIn(f'<h1 id="t-pagina">{b.ALUGAR["comercial"]["titulo_um"]}</h1>', pagina)
+        self.assertEqual(pagina.count('<a class="imovel-item'), 1)
         self.assertIn(f'{b.moeda(b.custo_mensal(sala))}<small>/mês</small>', pagina)
+        # quem não achou o tamanho certo diz o que precisa: a linha abre o WhatsApp comercial
+        self.assertIn('<a class="outro" href="https://wa.me/', pagina)
+        self.assertIn(b.ALUGAR['comercial']['outro_titulo'], pagina)
+        self.assertIn(f'>{b.ALUGAR["comercial"]["barra"]}</a></div>', pagina)
         self.assertIn(f'data-entrada-total="{sala["preco"] * 2}"', pagina)
         self.assertNotIn('entrada-escolha', pagina)
         self.assertIn(b.ALUGAR['comercial']['entrada_apoio_um'], unescape(pagina))
@@ -503,20 +663,38 @@ class SiteTests(unittest.TestCase):
         vazia = b.pagina_segmento(self.corretor, [i for i in imoveis if i is not sala], 'comercial')
         self.assertIn('Nenhum espaço comercial para alugar publicado', vazia)
         self.assertIn('id="quero-alugar"', vazia)
+        self.assertIn(f'<h1 id="t-pagina">{b.ALUGAR["comercial"]["titulo_vazio"]}</h1>', vazia)
+        self.assertNotIn('class="outro"', vazia)
 
-    def test_medidas_do_cartaz_de_aluguel_dizem_o_que_entra_na_conta(self):
-        base = dict(operacao='locacao', finalidade='residencial', preco=2000)
-        self.assertEqual(b.medidas_aluguel(dict(base, contas_inclusas=['condominio', 'agua', 'luz'])),
-                         [('Incluso', 'Condomínio, água e luz'), ('IPTU', 'A confirmar')])
-        self.assertEqual(b.medidas_aluguel(dict(base, contas_inclusas=['condominio'], iptu_nao_incluido='sim',
-                                                quartos=1, vagas=1, mobiliado='sim', preco_venda=370000)),
-                         [('Incluso', 'Condomínio'), ('IPTU', 'À parte'), ('Quartos', '1'), ('Vagas', '1'),
-                          ('Mobília', 'Mobiliado'), ('Ou compra', 'R$ 370.000')])
-        # com encargo fora do aluguel, as parcelas aparecem e somam o custo do mês
-        com_encargos = dict(base, condominio=300, iptu=1200)
+    def test_linha_da_lista_de_aluguel_diz_onde_fica_e_o_que_tem(self):
+        # (a lista de aluguel substituiu o cartaz em 28/11/2026: a conta do mês mora na ficha
+        # e a lista mostra, de cada imóvel, uma linha só)
+        base = dict(operacao='locacao', finalidade='residencial', preco=2000, tipo='Apartamento',
+                    titulo='Apartamento de 3 quartos no Edifício Teste, Santa Mônica', bairro='Santa Mônica')
+        # para morar: bairro e medidas
+        self.assertEqual(b.linha_aluguel(dict(base, quartos=3, suites=1, vagas=2)),
+                         'Santa Mônica · 3 quartos, 1 suíte, 2 vagas')
+        self.assertEqual(b.linha_aluguel(dict(base, quartos=1, vagas=1, mobiliado='sim', preco_venda=370000)),
+                         'Santa Mônica · 1 quarto, 1 vaga, mobiliado')
+        # sem medida informada na ficha: o tipo e o bairro (nada é inventado)
+        self.assertEqual(b.linha_aluguel(dict(base, contas_inclusas=['condominio', 'agua', 'luz'])),
+                         'Apartamento · Santa Mônica')
+        # comercial: quem aluga para o negócio lê custo fixo, então a linha diz o que o aluguel
+        # inclui; o bairro sai quando o nome do imóvel já diz o lugar
+        sala = dict(operacao='locacao', finalidade='comercial', preco=2400, tipo='Sala comercial', area=33,
+                    titulo='Sala comercial de 33 m² em Feira de Santana', nome_curto='Av. Getúlio Vargas',
+                    bairro='Getúlio Vargas', contas_inclusas=['condominio', 'iptu'])
+        self.assertEqual(b.linha_aluguel(sala), 'Sala comercial · 33 m² · condomínio e IPTU inclusos')
+        self.assertEqual(b.linha_aluguel(dict(sala, nome_curto='', bairro='Centro', contas_inclusas=['condominio'])),
+                         'Sala comercial · Centro · 33 m² · condomínio incluso')
+        self.assertEqual(b.linha_aluguel(dict(sala, contas_inclusas=[])), 'Sala comercial · 33 m²')
+        # o número da lista é o custo do mês: com encargo fora do aluguel, ele entra na soma
+        com_encargos = dict(base, condominio=300, iptu=1200, slug='com-encargos', cidade='Feira de Santana')
         self.assertEqual(b.custo_mensal(com_encargos), 2400)
-        self.assertEqual(b.medidas_aluguel(com_encargos),
-                         [('Aluguel', 'R$ 2.000'), ('Condomínio', 'R$ 300'), ('IPTU ÷ 12', 'R$ 100')])
+        self.assertIn('<strong>R$ 2.400<small>/mês</small></strong>',
+                      b.item_aluguel(com_encargos, b.ALUGAR['residencial']))
+        reservado = b.item_aluguel(dict(com_encargos, situacao='reservado', preco_venda=370000), b.ALUGAR['residencial'])
+        self.assertIn('<span class="imovel-marca">Reservado · Também à venda · R$ 370.000</span>', reservado)
         self.assertEqual(b.juntar_e(['condomínio']), 'condomínio')
         self.assertEqual(b.juntar_e(['condomínio', 'IPTU']), 'condomínio e IPTU')
 
@@ -730,17 +908,47 @@ class SiteTests(unittest.TestCase):
                 self.assertIn('noindex, nofollow' if p.name in {'404.html', 'obrigado.html'} else 'content="index, follow"', documento, str(p))
                 self.assertIn('<link rel="canonical"', documento)
                 self.assertNotIn('fonts.googleapis.com', documento)
-            # o formulário de aluguel saiu da capa (capa só venda, IS-43) e mora nas páginas de aluguel
-            self.assertIn('data-netlify="true"', (saida / 'alugar-residencial.html').read_text(encoding='utf-8'))
+                # o prazo antigo saiu do site inteiro, e nenhuma página atribui o atendimento a máquina
+                self.assertNotIn('dia útil', documento, str(p))
+                self.assertIsNone(re.search(r'atendimento[^.<]{0,80}(?:intelig[êe]ncia artificial|\bIA\b|rob[ôo])',
+                                            documento, re.I), str(p))
+            # o formulário de aluguel não mora na capa (IS-43): mora nas listas de aluguel
+            self.assertIn('data-netlify="true"', (saida / 'alugar' / 'morar' / 'index.html').read_text(encoding='utf-8'))
+            self.assertIn('data-netlify="true"', (saida / 'alugar' / 'comercial' / 'index.html').read_text(encoding='utf-8'))
             home = (saida / 'index.html').read_text(encoding='utf-8')
             self.assertNotIn('data-netlify', home)
-            # todo endereço que existia antes do redesenho continua existindo
-            for antiga in ('index.html', 'imoveis.html', 'alugar-residencial.html', 'alugar-sala-comercial.html',
-                           'administracao.html', 'sobre.html', 'privacidade.html', 'obrigado.html', '404.html'):
-                self.assertTrue((saida / antiga).is_file(), antiga)
-            # nenhum link interno da capa aponta para página que o build não gerou
-            for href in re.findall(r'href="([^"#:]+\.html)(?:#[^"]*)?"', home):
-                self.assertTrue((saida / href).is_file(), href)
+            self.assertIn('Atendimento imediato', home)
+            # duas portas: cada seção é uma pasta com index.html
+            for rota in b.ROTAS.values():
+                self.assertTrue((saida / rota / 'index.html').is_file(), rota)
+            # todo endereço que existia antes continua valendo: ou a página segue lá, ou o
+            # netlify.toml redireciona o endereço antigo (com e sem ".html") para o novo
+            regras = {r['from']: r for r in tomllib.loads(
+                (b.ROOT / 'netlify.toml').read_text(encoding='utf-8'))['redirects']}
+            for antiga in ('index.html', 'imoveis.html', 'comprar.html', 'alugar-residencial.html',
+                           'alugar-sala-comercial.html', 'administracao.html', 'sobre.html', 'privacidade.html',
+                           'obrigado.html', '404.html'):
+                if antiga in b.REDIRECIONAMENTOS:
+                    # página antiga no ar esconderia o redirecionamento (o Netlify serve o arquivo)
+                    self.assertFalse((saida / antiga).exists(), antiga)
+                    destino = '/' + b.REDIRECIONAMENTOS[antiga]
+                    self.assertTrue((saida / b.REDIRECIONAMENTOS[antiga] / 'index.html').is_file(), destino)
+                    formas = ['/' + antiga] + ([] if (saida / antiga[:-5]).is_dir() else ['/' + antiga[:-5]])
+                    for forma in formas:
+                        self.assertEqual((regras[forma]['to'], regras[forma]['status']), (destino, 301), forma)
+                else:
+                    self.assertTrue((saida / antiga).is_file(), antiga)
+            # nenhum link interno, de página nenhuma, aponta para o que o build não gerou (as
+            # páginas moram em pastas de profundidades diferentes: o caminho de volta à raiz conta)
+            for p in saida.rglob('*.html'):
+                documento = p.read_text(encoding='utf-8')
+                for href in re.findall(r'\s(?:href|src)="([^"#]+)(?:#[^"]*)?"', documento):
+                    if re.match(r'[a-z][a-z0-9+.-]*:', href) or href.startswith('//'):
+                        continue
+                    caminho = href.split('?', 1)[0]
+                    alvo = (saida / caminho.lstrip('/')) if caminho.startswith('/') else (p.parent / caminho)
+                    alvo = alvo / 'index.html' if caminho.endswith('/') else alvo
+                    self.assertTrue(alvo.resolve().is_file(), f'{p.relative_to(saida).as_posix()} -> {href}')
             self.assertIn('<link rel="canonical" href="https://igorsantiagoimoveis.com.br/" />', home)
             self.assertIn('<meta property="og:image"', home)
             catalogo = (saida / 'imoveis.html').read_text(encoding='utf-8')
@@ -754,9 +962,20 @@ class SiteTests(unittest.TestCase):
             ns = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
             base = corretor['site_url'].rstrip('/') + '/'
             urls = {n.text.removeprefix(base) for n in sitemap.findall('.//s:loc', ns)}
-            paginas = {'' if p.name == 'index.html' else p.relative_to(saida).as_posix()
+            # página de pasta entra no sitemap com o endereço da pasta ("comprar/"), nunca "index.html"
+            paginas = {p.relative_to(saida).as_posix().removesuffix('index.html')
                        for p in saida.rglob('*.html') if p.name not in {'404.html', 'obrigado.html'}}
             self.assertEqual(urls, paginas)
+            self.assertLessEqual({''} | set(b.ROTAS.values()), urls)
+            self.assertFalse(any(u.endswith('index.html') for u in urls))
+            self.assertFalse(set(b.REDIRECIONAMENTOS) & urls)
+            # o llms.txt lista as mesmas páginas, com os endereços novos
+            llms = (saida / 'llms.txt').read_text(encoding='utf-8')
+            for rota in b.ROTAS.values():
+                self.assertIn(f'- [{rota}]({base}{rota})', llms)
+            self.assertIn(f'- [início]({base})', llms)
+            for antiga in b.REDIRECIONAMENTOS:
+                self.assertNotIn(antiga, llms)
             self.assertNotIn('imovel/rascunho-interno/index.html', paginas)
             self.assertEqual(len(sitemap.findall('.//s:lastmod', ns)), len(paginas))
             lastmods = {url.find('s:loc', ns).text: url.find('s:lastmod', ns).text
@@ -807,6 +1026,16 @@ class SiteTests(unittest.TestCase):
         css = (b.ASSETS / 'styles.css').read_text(encoding='utf-8')
         self.assertIn('url("fonts/manrope-latin.woff2")', css)
         self.assertIn('url("fonts/archivo-latin.woff2")', css)
+        # a pele das duas portas também só carrega fonte local: todo url() do arquivo aponta
+        # para assets/fonts/ e o arquivo existe (a licença da fonte vai junto)
+        pele = (b.ASSETS / 'duas-portas.css').read_text(encoding='utf-8')
+        enderecos = re.findall(r'url\(\s*["\']?([^"\')]+)', pele)
+        self.assertIn('fonts/fraunces-latin.woff2', enderecos)
+        for endereco in enderecos:
+            self.assertTrue(endereco.startswith('fonts/'), endereco)
+            self.assertTrue((b.ASSETS / endereco).is_file(), endereco)
+        self.assertNotIn('@import', pele)
+        self.assertTrue((b.ASSETS / 'fonts' / 'OFL-fraunces.txt').is_file())
         with tempfile.TemporaryDirectory() as pasta:
             ficha = Path(pasta) / 'apartamento' / 'ficha.md'
             fotos = ficha.parent / 'fotos-tratadas'
@@ -819,6 +1048,8 @@ class SiteTests(unittest.TestCase):
             self.assertIn('rel="preload" as="image"', documento)
             self.assertIn('assets/fonts/manrope-latin.woff2', documento)
             self.assertIn('assets/fonts/archivo-latin.woff2', documento)
+            self.assertIn('assets/fonts/fraunces-latin.woff2', documento)
+            self.assertIn('assets/duas-portas.css', documento)
 
     def test_gate_adicional_de_lancamento(self):
         with tempfile.TemporaryDirectory() as pasta:

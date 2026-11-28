@@ -71,6 +71,28 @@ ENUMS = {"operacao": {"locacao", "venda"},
          "mobiliado": {"sim", "nao", "semi"},
          "aceita_pet": {"sim", "nao", "consultar"}}
 
+# Duas portas (28/11/2026): o site tem duas entradas, Comprar e Alugar, e dentro de
+# Alugar uma segunda pergunta (morar ou negócio). Cada seção é uma pasta com index.html:
+# o endereço termina em barra e funciona em qualquer hospedagem, sem regra de servidor.
+ROTAS = {"comprar": "comprar/", "alugar": "alugar/",
+         "residencial": "alugar/morar/", "comercial": "alugar/comercial/"}
+# Endereço antigo -> novo. Quem redireciona é o netlify.toml (o teste confere os dois).
+REDIRECIONAMENTOS = {"comprar.html": "comprar/",
+                     "alugar-residencial.html": "alugar/morar/",
+                     "alugar-sala-comercial.html": "alugar/comercial/"}
+# A porta Comprar é a vitrine: só entra imóvel à venda a partir deste valor.
+VITRINE_MINIMO = 500_000
+
+
+def prefixo_de(caminho: str) -> str:
+    """Caminho de volta à raiz a partir de uma página: 'alugar/morar/' -> '../../'."""
+    return "../" * caminho.count("/")
+
+
+def arquivo_de(caminho: str) -> str:
+    """Arquivo que o build grava para um endereço: 'comprar/' -> 'comprar/index.html'."""
+    return caminho + "index.html" if caminho.endswith("/") else caminho
+
 
 # --------------------------------------------------------------------------
 # leitura dos dados
@@ -436,34 +458,40 @@ def marca_simbolo(prefixo: str = "") -> str:
     return f'<img class="marca-simbolo" src="{prefixo}assets/simbolo-64.png" alt="" width="28" height="32" />'
 
 
-def cabecalho(corretor: dict, ativo: str, prefixo: str) -> str:
-    itens = [("comprar.html", "Comprar"), ("alugar-residencial.html", "Alugar"),
-             ("alugar-sala-comercial.html", "Comercial"),
-             ("administracao.html", "Anunciar imóvel"), ("sobre.html", "Sobre")]
-    marcado = {"imoveis.html": "alugar-residencial.html"}.get(ativo, ativo)
-    partes = []
-    for href, rotulo in itens:
-        classe = ' class="ativo"' if href == marcado else ""
-        partes.append(f'<a href="{prefixo}{href}"{classe}>{rotulo}</a>')
-    links = "".join(partes) + (
-        f'<span class="nav-pe">{e(corretor["titulo_profissional"])} · {e(corretor["creci"])}<br />'
-        f'{e(corretor["whatsapp_exibicao"])}</span>'
-        f'<a class="bt bt-cheio nav-falar" href="{e(wa_link(corretor, corretor["mensagem_whatsapp_geral"]))}" '
-        'target="_blank" rel="noopener">Falar com Igor</a>')
-    classe = "topo" if ativo == "index.html" else "topo topo--fixado"
-    return f"""<header class="{classe}">
-  <div class="wrap topo-linha">
+def cabecalho(corretor: dict, ativo: str, prefixo: str, porta: str = "", sub: str = "") -> str:
+    """Topo das duas portas (28/11/2026). Em cima, a marca e a conversa; logo abaixo, a
+    placa com Comprar e Alugar, com risco laranja na porta em que a pessoa está, e dentro
+    de Alugar a segunda linha (morar ou negócio). A capa não leva placa: ela é a escolha.
+    `porta`: "comprar" ou "alugar"; `sub`: "residencial" ou "comercial" (chaves de ROTAS)."""
+    wa = e(wa_link(corretor, corretor["mensagem_whatsapp_geral"]))
+
+    def link(chave: str, rotulo: str, marcada: bool) -> str:
+        atual = ""
+        if marcada:
+            atual = ' aria-current="page"' if ativo == ROTAS[chave] else ' aria-current="true"'
+        return f'<a href="{prefixo}{ROTAS[chave]}"{atual}>{rotulo}</a>'
+
+    placa = ""
+    if ativo != "index.html":
+        segunda = ""
+        # na pergunta "alugar para quê?" a segunda linha não aparece: a página é a escolha
+        if porta == "alugar" and ativo != ROTAS["alugar"]:
+            segunda = ('<div class="subportas">'
+                       + link("residencial", ALUGAR["residencial"]["rotulo"], sub == "residencial")
+                       + link("comercial", ALUGAR["comercial"]["rotulo"], sub == "comercial")
+                       + '</div>')
+        placa = ('<nav class="placa" aria-label="Principal"><div class="portas">'
+                 + link("comprar", "Comprar", porta == "comprar")
+                 + link("alugar", "Alugar", porta == "alugar") + f'</div>{segunda}</nav>')
+    return f"""<header class="topo">
+  <div class="topo-linha">
     <a class="marca" href="{prefixo}index.html">
       {marca_simbolo(prefixo)}
       <span class="marca-nome">Igor Santiago</span>
     </a>
-    <nav class="nav" id="menu-principal" aria-label="Principal">{links}</nav>
-    <a class="btn btn-principal nav-wa" href="{e(wa_link(corretor, corretor['mensagem_whatsapp_geral']))}"
-       target="_blank" rel="noopener">Falar com Igor</a>
-    <button class="menu-btn" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu-principal">
-      <span></span><span></span><span></span>
-    </button>
+    <a class="falar" href="{wa}" target="_blank" rel="noopener">Falar com Igor</a>
   </div>
+  {placa}
 </header>"""
 
 
@@ -479,9 +507,9 @@ def rodape(corretor: dict, prefixo: str) -> str:
       <p class="rodape-pos">{e(corretor['posicionamento'])}</p>
     </div>
     <nav class="rodape-links" aria-label="Rodapé">
-      <a href="{prefixo}comprar.html">Imóveis à venda</a>
-      <a href="{prefixo}alugar-residencial.html">Aluguel residencial</a>
-      <a href="{prefixo}alugar-sala-comercial.html">Aluguel comercial</a>
+      <a href="{prefixo}{ROTAS['comprar']}">Comprar</a>
+      <a href="{prefixo}{ROTAS['residencial']}">Alugar para morar</a>
+      <a href="{prefixo}{ROTAS['comercial']}">Alugar para o seu negócio</a>
       <a href="{prefixo}administracao.html">Anunciar imóvel</a>
       <a href="{prefixo}sobre.html">Sobre o corretor</a>
       <a href="{prefixo}privacidade.html">Privacidade</a>
@@ -501,7 +529,12 @@ def rodape(corretor: dict, prefixo: str) -> str:
 </footer>"""
 
 
-def wa_fixo(corretor: dict, mensagem: str, imovel: dict | None = None) -> str:
+def wa_fixo(corretor: dict, mensagem: str, imovel: dict | None = None, rotulo: str = "") -> str:
+    """Barra de conversa presa ao pé da tela do celular. Na ficha leva o valor e a visita;
+    com `rotulo` (listas de aluguel) é um botão na largura da tela, com o convite da página."""
+    if rotulo and not imovel:
+        return (f'<div class="barra-mobile barra-mobile--larga"><a class="btn btn-wa" '
+                f'href="{e(wa_link(corretor, mensagem))}" target="_blank" rel="noopener">{e(rotulo)}</a></div>')
     valor = ""
     if imovel:
         locacao = imovel["operacao"] == "locacao"
@@ -522,9 +555,13 @@ def pagina(titulo: str, descricao: str, corpo: str, corretor: dict,
            mensagem_wa: str | None = None, extra_js: str = "",
            publicar: bool = False, jsonld: str = "", no_pagina: str | None = None,
            imovel: dict | None = None, preload: str = "",
-           social: tuple[str, str] | None = None, pele: str = "") -> str:
+           social: tuple[str, str] | None = None, pele: str = "",
+           porta: str = "", sub: str = "", barra: str | None = "") -> str:
     """`pele`: nome da página que já usa a pele "Marca forte" (classe pagina-capa, que
-    nasceu na capa e hoje é a pele do site). Vazio = pele anterior, até a página ser refeita."""
+    nasceu na capa e hoje é a pele do site). Vazio = pele anterior, até a página ser refeita.
+    `porta` e `sub`: o que a placa do topo marca (ver cabecalho).
+    `barra`: convite do botão preso ao pé da tela no celular; None = página sem barra
+    (a capa e as telas de escolha já são o próprio convite)."""
     mensagem_wa = mensagem_wa or corretor["mensagem_whatsapp_geral"]
     no_pagina = no_pagina or ativo or "404.html"
     indexar = publicar and no_pagina not in {"obrigado.html", "404.html"}
@@ -571,8 +608,10 @@ def pagina(titulo: str, descricao: str, corpo: str, corretor: dict,
 {jsonld}
 {preload_imagem}
 <link rel="preload" href="{prefixo}assets/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="{prefixo}assets/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="{prefixo}assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin />
-<link rel="stylesheet" href="{prefixo}assets/styles.css?v=20261127-comercial" />
+<link rel="stylesheet" href="{prefixo}assets/styles.css?v=20261128-duas-portas" />
+<link rel="stylesheet" href="{prefixo}assets/duas-portas.css?v=20261128-duas-portas" />
 <link rel="icon" href="{prefixo}assets/favicon.png" type="image/png" />
 <link rel="apple-touch-icon" href="{prefixo}assets/favicon-512.png" />
 <script>
@@ -586,13 +625,13 @@ def pagina(titulo: str, descricao: str, corpo: str, corretor: dict,
 <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
 <span class="topo-sentinela" aria-hidden="true"></span>
 {barra_demo(imoveis)}
-{cabecalho(corretor, ativo, prefixo)}
+{cabecalho(corretor, ativo, prefixo, porta, sub)}
 <main id="conteudo">
 {corpo}
 </main>
 {rodape(corretor, prefixo)}
-{wa_fixo(corretor, mensagem_wa, imovel)}
-<script src="{prefixo}assets/script.js?v=20261127-comercial"></script>
+{'' if barra is None else wa_fixo(corretor, mensagem_wa, imovel, barra)}
+<script src="{prefixo}assets/script.js?v=20261128-duas-portas"></script>
 {extra_js}
 </body>
 </html>
@@ -743,7 +782,7 @@ def faq_global(corretor: dict) -> list[dict]:
     return [
         {"pergunta": "Qual é a condição de entrada no aluguel?", "resposta": "Primeiro aluguel mais um mês de caução no ato: dois valores de aluguel no total. Confirmamos os documentos e as condições do contrato antes da proposta."},
         {"pergunta": "É meu primeiro aluguel e não tenho comprovação tradicional. Posso conversar?", "resposta": "Sim. Vamos entender sua situação e conferir os documentos aceitos pelo imóvel de seu interesse. A aprovação depende da análise cadastral e da garantia escolhida."},
-        {"pergunta": "Posso levar meu pet?", "resposta": "Consulte o campo de pet da ficha. Quando estiver como consultar, verifico as condições do imóvel antes da visita."},
+        {"pergunta": "Posso levar meu pet?", "resposta": "A ficha de cada imóvel informa se ele aceita pet. Quando a ficha indicar “consultar”, eu verifico as condições do imóvel antes da visita."},
         {"pergunta": "Posso procurar uma sala sem ter CNPJ ainda?", "resposta": "Sim. Podemos agendar uma conversa sobre o espaço e a atividade pretendida. A viabilidade do uso e os documentos precisam ser conferidos antes da contratação."},
         {"pergunta": "Há opções mobiliadas?", "resposta": "As fichas indicam se o imóvel é mobiliado, semimobiliado ou sem mobília. A relação de itens deve ser conferida na vistoria e no contrato."},
         {"pergunta": "Quem paga o quê além do aluguel?", "resposta": "O custo mensal mostrado soma aluguel, condomínio não incluso e IPTU anual dividido por 12, arredondado para baixo. Contas declaradas inclusas não são somadas novamente. Consumos e custos da garantia podem ser adicionais; confirmamos valores e responsabilidades no contrato."}]
@@ -772,10 +811,11 @@ def secao_nao_faco(corretor: dict) -> str:
 <a class="btn btn-wa" href="{wa}" target="_blank" rel="noopener">Conversar sobre meu aluguel</a></div></section>'''
 
 
-def formulario_lead(corretor: dict, publicar: bool, fecho: dict | None = None) -> str:
+def formulario_lead(corretor: dict, publicar: bool, fecho: dict | None = None, prefixo: str = "") -> str:
     """Formulário de interesse em aluguel. `fecho`: textos do fecho da pele "Marca forte"
     (título, apoio, alternativa pelo WhatsApp); com ele o formulário é o próprio fecho da
-    página. Os campos, o consentimento e o nome do formulário são os mesmos nas duas peles."""
+    página. Os campos, o consentimento e o nome do formulário são os mesmos nas duas peles.
+    `prefixo`: caminho de volta à raiz, para o link do aviso de privacidade."""
     # B3/B5 não desaparecem apenas porque alguém passou --publicar.
     ativo = publicar and corretor.get('privacidade_revisada') is True and corretor.get('email') not in (None, '', PENDENTE)
     classe = 'form-lead form-pele' if fecho else 'form-lead'
@@ -809,7 +849,7 @@ def formulario_lead(corretor: dict, publicar: bool, fecho: dict | None = None) -
 <div class="form-campo" {reveal(4, 90)}><label for="lead-procura">O que procura?</label><select id="lead-procura" name="procura" required{disabled}><option value="">Selecione</option>{options}</select></div>
 <div class="consentimento"><input id="lead-consentimento" type="checkbox" name="consentimento" required{disabled}>
 <label for="lead-consentimento">Autorizo Igor Santiago a usar os dados deste formulário para me atender por WhatsApp sobre imóveis para alugar, inclusive em um alerta privado de atendimento no Telegram, conforme o aviso de privacidade. Não há repasse para publicidade de terceiros e posso revogar o consentimento ou pedir exclusão.</label>
-<a href="privacidade.html">Como meus dados são tratados</a></div>
+<a href="{prefixo}privacidade.html">Como meus dados são tratados</a></div>
 <div class="form-acoes"><button class="bt bt-cheio bt-grande" type="{'submit' if ativo else 'button'}"{disabled}>{e(fecho['botao'])}</button>
 <a class="rubrica-link" href="{fecho['wa']}" target="_blank" rel="noopener">{e(fecho['alternativa'])}</a></div>
 <p class="form-nota">{nota}</p>
@@ -826,17 +866,19 @@ def formulario_lead(corretor: dict, publicar: bool, fecho: dict | None = None) -
 <div class="form-campo"><label for="lead-procura">O que procura?</label><select id="lead-procura" name="procura" required{disabled}><option value="">Selecione</option>{options}</select></div>
 <div class="consentimento"><input id="lead-consentimento" type="checkbox" name="consentimento" required{disabled}>
 <label for="lead-consentimento">Autorizo Igor Santiago a usar os dados deste formulário para me atender por WhatsApp sobre imóveis para alugar, inclusive em um alerta privado de atendimento no Telegram, conforme o aviso de privacidade. Não há repasse para publicidade de terceiros e posso revogar o consentimento ou pedir exclusão.</label>
-<a href="privacidade.html">Como meus dados são tratados</a></div>
-<p>Resposta em até {e(corretor['resposta_prometida'])}, por mim mesmo.</p>
+<a href="{prefixo}privacidade.html">Como meus dados são tratados</a></div>
+<p>{e(corretor['resposta_prometida'])} pelo WhatsApp.</p>
 <button class="btn btn-principal" type="{'submit' if ativo else 'button'}"{disabled}>Quero falar com Igor</button>
 <p class="mini">{'Uso seus dados para responder à sua procura por um imóvel.' if ativo else 'Formulário indisponível nesta prévia. Você pode conversar comigo pelo WhatsApp.'}</p>
 <p>{e(corretor['nome_pessoa'])} · {e(corretor['titulo_profissional'])} · {e(corretor['creci'])}</p>{fim}</div></section>'''
 
 
 def pagina_obrigado(corretor: dict, imoveis: list[dict], publicar: bool = False) -> str:
-    texto = 'Obrigado pelo contato. Após o envio, respondo pelo WhatsApp em até ' + corretor['resposta_prometida'] + '.' if publicar else 'Página de confirmação em prévia. Nenhum dado foi enviado por este formulário.'
-    corpo = f'<section class="secao"><div class="wrap"><h1>Contato sobre aluguel</h1><p>{e(texto)}</p><a class="btn btn-principal" href="imoveis.html">Ver imóveis para alugar</a></div></section>'
-    return pagina('Contato — Igor Santiago Imóveis', 'Contato sobre aluguel.', corpo, corretor, imoveis, 'obrigado.html', publicar=publicar, jsonld=jsonld(corretor, imoveis, 'obrigado.html', []))
+    # o pedido do formulário chega a Igor por alerta e ele responde pelo WhatsApp: a página
+    # confirma o recebimento e não promete prazo (o atendimento imediato é o do WhatsApp)
+    texto = 'Obrigado pelo contato. Recebi o seu pedido e respondo pelo WhatsApp.' if publicar else 'Página de confirmação em prévia. Nenhum dado foi enviado por este formulário.'
+    corpo = f'<section class="secao"><div class="wrap"><h1>Contato sobre aluguel</h1><p>{e(texto)}</p><a class="btn btn-principal" href="{ROTAS["alugar"]}">Ver imóveis para alugar</a></div></section>'
+    return pagina('Contato — Igor Santiago Imóveis', 'Contato sobre aluguel.', corpo, corretor, imoveis, 'obrigado.html', publicar=publicar, porta='alugar', jsonld=jsonld(corretor, imoveis, 'obrigado.html', []))
 
 
 def pagina_segmento(corretor: dict, imoveis: list[dict], finalidade: str, publicar: bool = False) -> str:
@@ -857,50 +899,22 @@ def pagina_administracao(corretor: dict, imoveis: list[dict], publicar: bool = F
 
 
 # --------------------------------------------------------------------------
-# capa — redesenho "Marca forte" (IS-42, IS-43)
+# entrada — as duas portas (28/11/2026; substituiu a capa "Marca forte", IS-42 e IS-43)
 # --------------------------------------------------------------------------
 
-# Texto da capa num lugar só. Capa e título aprovados por Igor em 26/11/2026 (IS-46).
-# IS-41 continua: mudança de texto só vira definitiva depois que ele aprovar.
-# Regras de copy em igris-os/clientes/is-imoveis/redesign-2026-11/content-plan.md.
-CAPA = {
-    "titulo_pagina": "Igor Santiago Imóveis — alto padrão em Feira de Santana",
+# Texto da entrada num lugar só. A entrada das duas portas substituiu a capa "Marca forte"
+# em 28/11/2026 (prévia aprovada): duas palavras, Comprar e Alugar, e mais nada na tela.
+# IS-41 continua: mudança de texto só vira definitiva depois que Igor aprovar.
+ENTRADA = {
+    "titulo_pagina": "Comprar e alugar imóvel em Feira de Santana | Igor Santiago Imóveis",
     "descricao": ("Corretor de imóveis em Feira de Santana, CRECI-BA 28.140. Venda e aluguel, "
                   "residencial e comercial. Conheça cada imóvel por dentro antes da visita."),
-    "titulo": ("Alto padrão", "tem assinatura."),
-    # No celular o título quebra em 3 linhas a partir desta palavra (fica o maior da página).
-    "titulo_quebra_celular": "assinatura.",
-    "apoio": ("Casas e apartamentos em Feira de Santana. "
-              "A casa em destaque você percorre por dentro, antes da visita."),
-    "botao": "Falar com Igor",
-    "convite": "Role e abra a casa",
-    "venda_titulo": ("Imóveis", "à venda."),
-    "venda_apoio": "Poucos imóveis, com o preço na página.",
-    "aluguel_sobrelinha": "Aluguel",
-    "aluguel_titulo": ("Para alugar,", "o mesmo cuidado."),
-    "aluguel_apoio": "O custo do mês aparece na ficha, antes da visita: aluguel, condomínio e IPTU informados.",
-    "quem_titulo": ("Você fala com", "quem assina."),
-    "quem_apoio": ("Do primeiro contato à entrega das chaves, é uma única pessoa. "
-                   "Seu contato não é repassado e a sua negociação não muda de mãos."),
-    "fatos": [("{anos} anos", "de corretagem em Feira de Santana"),
-              ("2ª geração", "formado ao lado do pai, que é corretor há mais de 40 anos"),
-              ("1 corretor", "da visita ao contrato, na compra e no aluguel")],
-    "quem_botao": "Agendar uma conversa",
-    "dono_sobrelinha": "Para quem tem imóvel",
-    "dono_titulo": ("Seu imóvel não é", "só mais um anúncio."),
-    # Igor, 26/11/2026: todo imóvel que ele anunciar ganha página própria com passeio.
-    "dono_apoio": ("Em portal, ele divide a tela com dezenas de outros. Todo imóvel que eu "
-                   "anuncio ganha página própria, com passeio cômodo a cômodo e fotos reais. "
-                   "Quem chega para a visita já conhece a casa."),
-    "dono_apoio_sem_passeio": ("Em portal, ele divide a tela com dezenas de outros. Aqui, a "
-                               "conversa começa pelo imóvel: documentação, preço e a forma de "
-                               "apresentar, antes de qualquer compromisso."),
-    "dono_botao": "Apresentar meu imóvel",
-    "dono_passeio": "Ver o passeio do Terra Azul",
+    "titulo_leitor": "Comprar ou alugar um imóvel em Feira de Santana",
+    "comprar": ("Comprar", "Casas de alto padrão em Feira de Santana"),
+    "alugar": ("Alugar", "Para morar ou para o seu negócio"),
+    "entrar": "Entrar",
+    "dono": "Anunciar meu imóvel",
     "faq_titulo": ("Antes de", "você perguntar."),
-    "fecho_titulo": ("O próximo passo", "é uma conversa."),
-    "fecho_apoio": "Diga o que procura, ou o que pretende vender. Quem responde sou eu, em até {prazo}.",
-    "fecho_botao": "Falar com Igor",
     "mensagem_dono": "Olá, Igor. Tenho um imóvel e quero saber como você apresenta e anuncia.",
 }
 
@@ -934,16 +948,17 @@ def a_venda(imoveis: list[dict]) -> list[dict]:
     return sorted(lista, key=lambda i: -valor_venda(i))
 
 
+def vitrine_venda(imoveis: list[dict]) -> list[dict]:
+    """Imóveis da porta Comprar: anúncio de venda a partir de VITRINE_MINIMO, do maior para
+    o menor. Aluguel que também aceita compra fica sempre na lista de aluguel, com a marca
+    "também à venda", qualquer que seja o valor: cada imóvel mora numa porta só, e é essa
+    porta que o topo e o voltar da ficha dele marcam (ver secao_do_imovel)."""
+    return [i for i in a_venda(imoveis)
+            if i["operacao"] == "venda" and valor_venda(i) >= VITRINE_MINIMO]
+
+
 def nome_curto(imovel: dict) -> str:
     return imovel.get("nome_curto") or nome_predio(imovel) or imovel["titulo"]
-
-
-def menor_aluguel(imoveis: list[dict], finalidade: str) -> tuple[int, int] | None:
-    """(menor custo mensal informado, quantidade) dos aluguéis de uma finalidade."""
-    valores = [custo_mensal(i) for i in imoveis
-               if i["operacao"] == "locacao" and i["finalidade"] == finalidade
-               and i.get("situacao") not in {"alugado", "vendido"}]
-    return (min(valores), len(valores)) if valores else None
 
 
 # Avanço de cada caractere da Archivo 900 em caixa alta, em "em" (medido no
@@ -984,56 +999,6 @@ def titulo_linhas(partes: tuple[str, str], acento: int | None = None, quebra: st
     return " ".join(saida)
 
 
-def linha_imovel(imovel: dict, prefixo: str = "", n: int = 0, cartaz: bool = False) -> str:
-    """Linha da lista: o gesto que substitui o card na direção Marca forte.
-    `cartaz`: no celular a foto ocupa a largura (imóvel em destaque) e usa a 2ª foto."""
-    fotos = fotos_imovel(imovel)
-    foto = ""
-    if fotos and cartaz and len(fotos) > 1:
-        dimensoes = dimensoes_imagem(fotos[1])
-        tamanho = f'width="{dimensoes[0]}" height="{dimensoes[1]}" ' if dimensoes else ""
-        foto = (f'<div class="linha-foto"><img src="{e(foto_url(imovel, fotos[1], prefixo))}" '
-                f'alt="{e(imovel["tipo"])} em {e(imovel["bairro"])}, {e(imovel["cidade"])}" {tamanho}'
-                'loading="lazy" decoding="async" /></div>')
-    elif fotos:
-        cartaz = False
-        miniatura = fotos[0].parent / "_miniaturas" / "capa.webp"
-        dimensoes = dimensoes_imagem(miniatura if miniatura.is_file() else fotos[0])
-        tamanho = f'width="{dimensoes[0]}" height="{dimensoes[1]}" ' if dimensoes else ""
-        foco = e(imovel.get("foco_capa", "50% 50%"))
-        foto = (f'<div class="linha-foto"><img src="{e(foto_card_url(imovel, fotos[0], prefixo))}" '
-                f'alt="{e(imovel["tipo"])} em {e(imovel["bairro"])}, {e(imovel["cidade"])}" {tamanho}'
-                f'style="object-position:{foco}" loading="lazy" decoding="async" /></div>')
-    nome = nome_curto(imovel)
-    local = imovel["cidade"] if imovel["bairro"] == nome else imovel["bairro"]
-    itens = [imovel["tipo"], local] + resumo(imovel).split(" · ") + (
-        ["mobiliado"] if imovel.get("mobiliado") == "sim" else [])
-    dados = " · ".join(f"<span>{e(p)}</span>" for p in itens if p)
-    classes = "linha" + ("" if foto else " linha--sem-foto") + (" linha--cartaz" if cartaz and foto else "")
-    return f"""<a class="{classes}" href="{prefixo}imovel/{e(imovel['slug'])}.html" {reveal(n, 110)}>
-  {foto}
-  <div class="linha-texto"><span class="linha-tipo">À venda</span>
-    <h3>{e(nome)}</h3><span class="linha-dados">{dados}</span></div>
-  <div class="linha-preco">{moeda(valor_venda(imovel))}</div>
-</a>"""
-
-
-def retrato_capa(corretor: dict) -> str:
-    for campo in ("foto_capa", "foto"):
-        valor = corretor.get(campo, PENDENTE)
-        if not valor or valor == PENDENTE:
-            continue
-        arquivo = (ROOT / valor).resolve()
-        if not arquivo.is_relative_to(ASSETS.resolve()) or not arquivo.is_file():
-            continue
-        dimensoes = dimensoes_imagem(arquivo)
-        tamanho = f'width="{dimensoes[0]}" height="{dimensoes[1]}" ' if dimensoes else ""
-        url = quote(arquivo.relative_to(ROOT).as_posix(), safe="/")
-        return (f'<div class="retrato" data-reveal><img src="{e(url)}" {tamanho}'
-                'alt="Igor Santiago, corretor de imóveis" loading="lazy" decoding="async" /></div>')
-    return ""
-
-
 def secao_duvidas(titulo: tuple[str, str], faq: list[dict], sobrelinha: str = "") -> str:
     """Dúvidas visíveis, em forma de pergunta, iguais às do JSON-LD (checklist de GEO)."""
     perguntas = "".join(
@@ -1072,211 +1037,84 @@ def bloco_fecho(corretor: dict, titulo: tuple[str, str], apoio: str | tuple[str,
 </section>"""
 
 
-def capa_abertura(corretor: dict, destaque: dict | None) -> tuple[str, str]:
-    """Momento assinatura: os telhados da logo riscam, abrem e mostram a casa.
-    Devolve (html, url da foto para preload)."""
-    wa = e(wa_link(corretor, corretor["mensagem_whatsapp_geral"]))
-    fotos = fotos_imovel(destaque) if destaque else []
-    riscos = '<polyline class="risco" pathLength="1"/>' * 5
-    sobrelinha = f"{e(corretor['titulo_profissional'])} · {e(corretor['creci'])}"
-    convite = (f'<p class="capa-convite" aria-hidden="true"><span></span><i>{e(CAPA["convite"])}</i></p>'
-               if fotos else '')
-    quebra = CAPA.get("titulo_quebra_celular", "")
-    partes_celular = tuple(parte for texto in CAPA["titulo"] for parte in (
-        (texto[:-len(quebra)].strip(), quebra) if quebra and texto.endswith(quebra) and texto != quebra
-        else (texto,)))
-    texto = f"""<div class="capa-texto">
-        <p class="capa-sobre">{sobrelinha}</p>
-        <h1 style="--larg:{larg(CAPA['titulo'])};--larg-c:{larg(partes_celular)}">{titulo_linhas(CAPA['titulo'], 1, quebra)}</h1>
-        <div class="capa-linha">
-          <p class="capa-apoio">{e(CAPA['apoio'])}</p>
-          <div class="acoes"><a class="bt bt-cheio" href="{wa}" target="_blank" rel="noopener">{e(CAPA['botao'])}</a></div>
-        </div>
-        {convite}
-      </div>"""
-    if not fotos:
-        # Sem foto real não existe casa pra abrir: os telhados ficam em laranja, parados.
-        return (f"""<section class="abre abre--sem-foto" aria-label="Abertura">
-    <div class="palco">
-      <svg class="abre-svg" aria-hidden="true" focusable="false">
-        <defs><mask id="telhados" maskUnits="userSpaceOnUse"><g class="riscos">{riscos}</g><rect class="tampa" fill="#000" width="0" height="0"/><rect class="tampa" fill="#000" width="0" height="0"/></mask></defs>
-        <rect width="100%" height="100%" fill="#eb6316" mask="url(#telhados)"/>
-      </svg>
-      {texto}
-    </div>
-  </section>""", "")
-
-    foto = fotos[0]
-    url = foto_url(destaque, foto)
-    largura, altura = dimensoes_imagem(foto) or (900, 1200)
-    foco = destaque.get("foco_capa", "50% 50%")
-    alt = f"{destaque['tipo']} em {destaque['bairro']}, {destaque['cidade']}"
-    linhas_titulo = [p.strip() for p in destaque.get("titulo_capa", "").split("|") if p.strip()]
-    titulo_destaque = "<br>".join(e(p) for p in linhas_titulo) or e(nome_curto(destaque))
-    medidas = []
-    if destaque.get("area"):
-        medidas.append(f"{metragem(destaque['area'])} m² construídos")
-    if destaque.get("area_terreno"):
-        medidas.append(f"terreno de {metragem(destaque['area_terreno'])} m²")
-    chamada = f'<p class="destaque-chamada">{e(destaque["chamada"])}</p>' if destaque.get("chamada") else ""
-    ficha = f'imovel/{e(destaque["slug"])}.html'
-    if destaque.get("passeio_url"):
-        acoes = (f'<a class="bt bt-cheio" href="{e(destaque["passeio_url"])}" target="_blank" rel="noopener">Passear pela casa</a>'
-                 f'<a class="bt bt-fino" href="{ficha}">Ver a ficha</a>')
-    else:
-        acoes = f'<a class="bt bt-cheio" href="{ficha}">Ver a ficha</a>'
-    return (f"""<section class="abre" aria-label="Abertura" style="--foco:{e(foco)}"
-           data-foto-l="{largura}" data-foto-a="{altura}" data-foco="{e(foco)}">
-    <div class="palco">
-      <img class="abre-foto" src="{e(url)}" width="{largura}" height="{altura}" alt="{e(alt)}" fetchpriority="high" decoding="async" />
-      <svg class="abre-svg" aria-hidden="true" focusable="false">
-        <defs><mask id="telhados" maskUnits="userSpaceOnUse"><g class="riscos">{riscos}</g><rect class="tampa" fill="#000" width="0" height="0"/><rect class="tampa" fill="#000" width="0" height="0"/></mask></defs>
-        <image href="{e(url)}" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" mask="url(#telhados)"/>
-      </svg>
-      <div class="abre-sombra"></div>
-      {texto}
-      <div class="destaque">
-        <span class="etiqueta">À venda · {e(destaque['bairro'])}</span>
-        <h2>{titulo_destaque}</h2>
-        <p class="destaque-preco"><b>{moeda(valor_venda(destaque))}</b><span>{e(' · '.join(medidas))}</span></p>
-        {chamada}
-        <div class="acoes">{acoes}</div>
-      </div>
-    </div>
-  </section>""", url)
-
-
 def pagina_home(corretor: dict, imoveis: list[dict], publicar: bool = False) -> str:
-    vendas = a_venda(imoveis)
-    destaque = next((i for i in vendas if i.get("destaque") and fotos_imovel(i)),
-                    next((i for i in vendas if fotos_imovel(i)), None))
-    abertura, foto_capa = capa_abertura(corretor, destaque)
-    wa_geral = e(wa_link(corretor, corretor["mensagem_whatsapp_geral"]))
-    wa_dono = e(wa_link(corretor, CAPA["mensagem_dono"]))
+    """Entrada das duas portas: duas palavras, cada uma em meia tela, com foto real atrás.
+    Comprar mostra a casa em destaque da vitrine; Alugar, o primeiro imóvel da lista de
+    morar (sem ele, o da lista comercial). Nenhuma lista de imóvel na entrada. Sem foto
+    real a metade fica só com a palavra: imagem de demonstração não entra."""
+    vitrine = vitrine_venda(imoveis)
+    casa = next((i for i in vitrine if i.get("destaque") and fotos_imovel(i)),
+                next((i for i in vitrine if fotos_imovel(i)), None))
+    aluguel = next((i for finalidade in ("residencial", "comercial")
+                    for i in para_alugar(imoveis, finalidade) if fotos_imovel(i)), None)
+    wa_dono = e(wa_link(corretor, ENTRADA["mensagem_dono"]))
 
-    secao_venda = ""
-    if vendas:
-        linhas = "".join(linha_imovel(i, n=n, cartaz=i is destaque) for n, i in enumerate(vendas))
-        secao_venda = f"""
-<section class="bloco" id="a-venda" aria-labelledby="t-venda">
-  <header class="bloco-cabeca">
-    <div class="cabeca-titulo"><h2 class="bloco-titulo" id="t-venda" style="--larg:{larg(CAPA['venda_titulo'])}" data-reveal>{titulo_linhas(CAPA['venda_titulo'])}</h2></div>
-    <p class="bloco-apoio" {reveal(1, 120)}>{e(CAPA['venda_apoio'])}</p>
-  </header>
-  <div class="linhas">{linhas}</div>
+    def metade(chave: str, imovel: dict | None, primeira: bool) -> str:
+        palavra, apoio = ENTRADA[chave]
+        foto = ""
+        if imovel:
+            arquivo = fotos_imovel(imovel)[0]
+            largura, altura = dimensoes_imagem(arquivo) or (1600, 1200)
+            foco = e(imovel.get("foco_capa", "50% 50%"))
+            carga = 'fetchpriority="high" ' if primeira else ''
+            foto = (f'<img src="{e(foto_url(imovel, arquivo))}" alt="" width="{largura}" height="{altura}" '
+                    f'style="object-position:{foco}" {carga}decoding="async" />')
+        classe = f"metade metade--{chave}" + ("" if foto else " metade--sem-foto")
+        return f"""<a class="{classe}" href="{ROTAS[chave]}">
+    {foto}
+    <span class="metade-texto"><span class="palavra">{e(palavra)}</span>
+      <span class="metade-apoio">{e(apoio)}</span>
+      <span class="entrar">{e(ENTRADA['entrar'])}</span></span>
+  </a>"""
+
+    entrada = f"""
+<section class="escolha" aria-labelledby="t-pagina">
+  <h1 class="so-leitor" id="t-pagina">{e(ENTRADA['titulo_leitor'])}</h1>
+  {metade('comprar', casa, True)}
+  {metade('alugar', aluguel, False)}
+  <p class="escolha-pe"><span>{e(corretor['resposta_prometida'])} · {e(corretor['creci'])}</span>
+    <a href="{wa_dono}" target="_blank" rel="noopener">{e(ENTRADA['dono'])}</a></p>
 </section>"""
 
-    portas = []
-    for n, (finalidade, rotulo, href) in enumerate([
-            ("residencial", "Para morar", "alugar-residencial.html"),
-            ("comercial", "Para o seu negócio", "alugar-sala-comercial.html")]):
-        achado = menor_aluguel(imoveis, finalidade)
-        if not achado:
-            continue
-        menor, quantos = achado
-        contagem = "1 imóvel disponível" if quantos == 1 else f"{quantos} imóveis disponíveis"
-        portas.append(f"""<a class="linha linha--porta" href="{href}" {reveal(n, 110)}>
-  <div class="linha-texto"><span class="linha-tipo">{contagem}</span><h3>{rotulo}</h3></div>
-  <div class="linha-preco"><small>a partir de</small> {moeda(menor)}<small>/mês</small></div>
-</a>""")
-    secao_aluguel = ""
-    if portas:
-        secao_aluguel = f"""
-<section class="bloco bloco--aluguel" id="alugar" aria-labelledby="t-aluguel">
-  <header class="bloco-cabeca bloco-cabeca--lado">
-    <div class="cabeca-titulo"><p class="sobre-linha" data-reveal>{e(CAPA['aluguel_sobrelinha'])}</p>
-    <h2 class="bloco-titulo bloco-titulo--menor" id="t-aluguel" style="--larg:{larg(CAPA['aluguel_titulo'])}" data-reveal>{titulo_linhas(CAPA['aluguel_titulo'])}</h2></div>
-    <p class="bloco-apoio" {reveal(1, 120)}>{e(CAPA['aluguel_apoio'])}</p>
-  </header>
-  <div class="linhas">{''.join(portas)}</div>
-</section>"""
-
-    fatos = "".join(
-        f'<li {reveal(n, 140)}><b>{e(numero.format(anos=corretor["anos_de_mercado"]))}</b><span>{e(texto)}</span></li>'
-        for n, (numero, texto) in enumerate(CAPA["fatos"]))
-    foto_igor = retrato_capa(corretor)
-    secao_quem = f"""
-<section class="bloco quem" id="quem-atende" aria-labelledby="t-quem">
-  <div class="quem-miolo{'' if foto_igor else ' quem-miolo--sem-foto'}">
-    {foto_igor}
-    <div class="quem-texto">
-      <h2 class="bloco-titulo bloco-titulo--menor" id="t-quem" style="--larg:{larg(CAPA['quem_titulo'])}" data-reveal>{titulo_linhas(CAPA['quem_titulo'])}</h2>
-      <p class="bloco-apoio" {reveal(1, 120)}>{e(CAPA['quem_apoio'])}</p>
-      <ul class="fatos">{fatos}</ul>
-      <div class="acoes" data-reveal>
-        <a class="bt bt-cheio" href="{wa_geral}" target="_blank" rel="noopener">{e(CAPA['quem_botao'])}</a>
-        <a class="bt bt-fino" href="sobre.html">Conhecer minha trajetória</a>
-      </div>
-    </div>
-  </div>
-</section>"""
-
-    passeio = destaque.get("passeio_url") if destaque else ""
-    vitrine = ""
-    if passeio:
-        fotos = fotos_imovel(destaque)
-        escolha = [fotos[n] for n in (3, 5, 2) if n < len(fotos)] or fotos[:3]
-        quadros = "".join(
-            f'<div class="vitrine-quadro" {reveal(n, 130)}><img src="{e(foto_url(destaque, f))}" alt="" '
-            f'width="{(dimensoes_imagem(f) or (900, 1200))[0]}" height="{(dimensoes_imagem(f) or (900, 1200))[1]}" '
-            'loading="lazy" decoding="async" /></div>' for n, f in enumerate(escolha))
-        vitrine = (f'<a class="vitrine" href="{e(passeio)}" target="_blank" rel="noopener" '
-                   f'aria-label="{e(CAPA["dono_passeio"])}">{quadros}</a>')
-    passeio_botao = (f'<a class="bt bt-fino" href="{e(passeio)}" target="_blank" rel="noopener">{e(CAPA["dono_passeio"])}</a>'
-                     if passeio else '')
-    secao_dono = f"""
-<section class="bloco dono" id="anunciar" aria-labelledby="t-dono">
-  <div class="dono-miolo{'' if vitrine else ' dono-miolo--sem-vitrine'}">
-    <div class="dono-texto">
-      <p class="sobre-linha" data-reveal>{e(CAPA['dono_sobrelinha'])}</p>
-      <h2 class="bloco-titulo bloco-titulo--menor" id="t-dono" style="--larg:{larg(CAPA['dono_titulo'])}" data-reveal>{titulo_linhas(CAPA['dono_titulo'])}</h2>
-      <p class="bloco-apoio" {reveal(1, 120)}>{e(CAPA['dono_apoio'] if passeio else CAPA['dono_apoio_sem_passeio'])}</p>
-      <div class="acoes" data-reveal>
-        <a class="bt bt-cheio" href="{wa_dono}" target="_blank" rel="noopener">{e(CAPA['dono_botao'])}</a>
-        {passeio_botao}
-      </div>
-    </div>
-    {vitrine}
-  </div>
-</section>"""
-
+    # abaixo da entrada só as dúvidas (visíveis e iguais às do JSON-LD: checklist de GEO)
     faq = faq_capa(corretor)
-    secao_faq = secao_duvidas(CAPA['faq_titulo'], faq)
-    secao_fecho = bloco_fecho(corretor, CAPA['fecho_titulo'],
-                              CAPA['fecho_apoio'].format(prazo=corretor['resposta_prometida']),
-                              CAPA['fecho_botao'], wa_geral)
-
-    corpo = abertura + secao_venda + secao_aluguel + secao_quem + secao_dono + secao_faq + secao_fecho
+    corpo = entrada + secao_duvidas(ENTRADA['faq_titulo'], faq)
     base = corretor["site_url"].rstrip("/")
-    social = ((base + "/" + foto_capa, f"{destaque['tipo']} em {destaque['bairro']}, {destaque['cidade']}")
+    foto_capa = foto_url(casa, fotos_imovel(casa)[0]) if casa else ""
+    social = ((base + "/" + foto_capa, f"{casa['tipo']} em {casa['bairro']}, {casa['cidade']}")
               if foto_capa else None)
     return pagina(
-        titulo=CAPA["titulo_pagina"], descricao=CAPA["descricao"],
+        titulo=ENTRADA["titulo_pagina"], descricao=ENTRADA["descricao"],
         corpo=corpo, corretor=corretor, imoveis=imoveis,
-        ativo="index.html", publicar=publicar, preload=foto_capa, social=social,
+        ativo="index.html", publicar=publicar, preload=foto_capa, social=social, barra=None,
         jsonld=jsonld(corretor, imoveis, "index.html", faq))
 
 
 # --------------------------------------------------------------------------
-# comprar.html — imóveis à venda, cada um como cartaz (pele "Marca forte")
+# comprar/ — a vitrine: uma casa por tela (duas portas, 28/11/2026)
 # --------------------------------------------------------------------------
 
-# Texto num lugar só. Página e texto aprovados por Igor em 26/11/2026 (IS-48).
-# IS-41 continua: mudança de texto só vira definitiva depois que ele aprovar.
+# Texto num lugar só. As etapas, as dúvidas e o fecho foram aprovados por Igor em
+# 26/11/2026 (IS-48); o texto da tela de casa e da tela do proprietário é da prévia das
+# duas portas. IS-41 continua: mudança de texto só vira definitiva depois que ele aprovar.
 # Regras de copy em igris-os/clientes/is-imoveis/redesign-2026-11/content-plan.md.
 COMPRAR = {
     "titulo_pagina": "Imóveis à venda em Feira de Santana | Igor Santiago Imóveis",
     "descricao": ("Casas e apartamentos à venda em Feira de Santana, com o preço na página. "
                   "Conheça cada imóvel por dentro antes da visita. Igor Santiago, CRECI-BA 28.140."),
     "sobrelinha": "Comprar",
-    "titulo": ("À venda em", "Feira de Santana."),
-    "titulo_quebra_celular": "Santana.",
-    "apoio": "Poucos imóveis, cada um com o preço na página.",
-    "apoio_passeio": " Onde há passeio, você percorre a casa por dentro, antes de marcar a visita.",
+    "titulo_leitor": "Imóveis à venda em Feira de Santana",
+    "etiqueta": "À venda",
     "apoio_vazio": ("Nenhum imóvel à venda publicado neste momento. "
-                    "Diga o que procura: quem responde sou eu, em até {prazo}."),
-    "fotos_na_ficha": "{n} fotos reais na ficha",
+                    "Diga o que procura. {prazo} pelo WhatsApp."),
     "ficha_com_fotos": "Ver a ficha · {n} fotos",
+    "ficha_link": "Ficha e {n} fotos",
+    "agendar": "Agendar visita",
+    "role": "role para a próxima",
+    "dono_sobrelinha": "Para proprietários",
+    "dono_titulo": "A próxima casa daqui pode ser a sua",
+    "dono_apoio": "Cada imóvel de alto padrão ganha uma tela inteira e um passeio por dentro.",
+    "dono_botao": "Apresentar meu imóvel",
     "como_sobrelinha": "Como funciona",
     "como_titulo": ("Da conversa", "à escritura."),
     "como_apoio": "Quem conduz a compra é uma pessoa\u00a0só. Você fala comigo em todas as etapas.",
@@ -1289,7 +1127,7 @@ COMPRAR = {
     "rubrica_link": "Minha trajetória",
     "faq_titulo": ("Antes de", "comprar."),
     "fecho_titulo": ("Outro imóvel?", "Me diga qual."),
-    "fecho_apoio": ("Bairro, tamanho e faixa de valor.", "Quem responde sou eu, em até {prazo}."),
+    "fecho_apoio": ("Bairro, tamanho e faixa de valor.", "{prazo} pelo WhatsApp."),
     "fecho_botao": "Falar com Igor",
     "mensagem_procura": "Olá, Igor. Procuro um imóvel para comprar em Feira de Santana.",
 }
@@ -1319,25 +1157,6 @@ def wa_compra(corretor: dict, imovel: dict) -> str:
                              f'{moeda(valor_venda(imovel))}, e gostaria de agendar uma visita.')
 
 
-def medidas_venda(imovel: dict) -> list[tuple[str, str]]:
-    """Ficha curta do cartaz: só o que está confirmado na ficha do imóvel."""
-    itens: list[tuple[str, str]] = []
-    if imovel.get("area"):
-        itens.append(("Área construída", f"{metragem(imovel['area'])} m²"))
-    if imovel.get("area_terreno"):
-        itens.append(("Terreno", f"{metragem(imovel['area_terreno'])} m²"))
-    if imovel.get("finalidade") != "comercial":
-        if imovel.get("quartos"):
-            itens.append(("Quartos", str(imovel["quartos"])))
-        if imovel.get("suites"):
-            itens.append(("Suítes", str(imovel["suites"])))
-    if imovel.get("vagas"):
-        itens.append(("Vagas", str(imovel["vagas"])))
-    if imovel["operacao"] == "locacao" and imovel.get("preco_venda"):
-        itens.append(("Ou aluguel", moeda(imovel["preco"]) + "/mês"))
-    return itens
-
-
 def fotos_cartaz(imovel: dict, fotos: list[Path]) -> list[Path]:
     """Três fotos de dentro para o cartaz: as indicadas em `fotos_cartaz` na ficha
     (início do nome do arquivo) ou, sem isso, três espalhadas pelo acervo."""
@@ -1360,97 +1179,59 @@ def imagem_html(imovel: dict, foto: Path, alt: str, prefixo: str = "", primeira:
             f'width="{largura}" height="{altura}" {carga} decoding="async" />')
 
 
-def cartaz_imovel(corretor: dict, imovel: dict, n: int = 0, aluguel: bool = False,
-                  vitrine: bool = False) -> str:
-    """Um imóvel apresentado por inteiro: foto com corte de telhado, nome, preço,
-    medidas confirmadas e o caminho curto (passeio ou ficha, depois a visita).
-    Ordem de entrada: etiqueta, nome, preço, medidas uma a uma, frase, botões. O primeiro
-    cartaz espera o título da página terminar de subir.
-    `aluguel`: o número grande é o custo do mês e as linhas dizem o que entra nele.
-    `vitrine`: mostra as três fotos de dentro mesmo sem passeio, apontando para a ficha
-    (página com um imóvel só: ele é apresentado por inteiro, não como item de lista)."""
+def tela_casa(corretor: dict, imovel: dict, n: int = 0, prefixo: str = "") -> str:
+    """Uma casa por tela (porta Comprar): a foto ocupa a tela e, embaixo, o nome, as
+    medidas, o preço e o caminho curto. O botão cheio é o passo mais rico que existe (o
+    passeio; sem ele, a ficha); o de contorno é sempre a visita, pelo WhatsApp. Com
+    passeio, a ficha continua a um toque, num link discreto."""
     fotos = fotos_imovel(imovel)
-    ficha = f'imovel/{e(imovel["slug"])}.html'
-    nome = nome_curto(imovel)
-    alt = f"{imovel['tipo']} em {imovel['bairro']}, {imovel['cidade']}"
+    ficha = f'{prefixo}imovel/{e(imovel["slug"])}.html'
     passeio = imovel.get("passeio_url", "")
     reservado = imovel.get("situacao") == "reservado"
-    base = 600 if n == 0 else 0
-
-    def entra(ms: int) -> str:
-        return f'data-reveal style="--atraso:{base + ms}ms"'
+    titulo = " ".join(p.strip() for p in imovel.get("titulo_capa", "").split("|") if p.strip()) or nome_curto(imovel)
+    medidas = []
+    if imovel.get("area"):
+        medidas.append(f"{metragem(imovel['area'])} m² construídos")
+    if imovel.get("area_terreno"):
+        medidas.append(f"terreno de {metragem(imovel['area_terreno'])} m²")
+    medidas = medidas or [p for p in resumo(imovel).split(" · ") if p]
+    # o bairro só entra quando não é o próprio nome mostrado; a cidade entra sempre
+    etiqueta = " · ".join(p for p in (
+        "Reservado" if reservado else COMPRAR["etiqueta"],
+        "" if imovel["bairro"] in titulo else imovel["bairro"], imovel["cidade"]) if p)
 
     foto = ""
     if fotos:
-        foco = e(imovel.get("foco_capa", "50% 50%"))
-        foto = (f'<a class="cartaz-foto" href="{ficha}" style="--foco:{foco};--atraso:{base}ms" data-reveal '
-                f'aria-label="Ver a ficha: {e(imovel["titulo"])}">'
-                f'{imagem_html(imovel, fotos[0], alt, primeira=n == 0)}</a>')
+        largura, altura = dimensoes_imagem(fotos[0]) or (900, 1200)
+        carga = 'fetchpriority="high"' if n == 0 else 'loading="lazy"'
+        alt = f"{imovel['tipo']} em {imovel['bairro']}, {imovel['cidade']}"
+        foto = (f'<img class="casa-foto" src="{e(foto_url(imovel, fotos[0], prefixo))}" alt="{e(alt)}" '
+                f'width="{largura}" height="{altura}" style="object-position:{e(imovel.get("foco_capa", "50% 50%"))}" '
+                f'{carga} decoding="async" />')
 
-    legenda = (f'<p class="cartaz-legenda" data-reveal><a href="{ficha}">'
-               f'{e(COMPRAR["fotos_na_ficha"].format(n=len(fotos)))}</a></p>')
-    trio = ""
-    dentro = fotos_cartaz(imovel, fotos) if passeio or vitrine else []
-    if dentro:
-        quadros = "".join(
-            f'<div class="vitrine-quadro" {reveal(k, 130)}>{imagem_html(imovel, f, "")}</div>'
-            for k, f in enumerate(dentro))
-        destino = (f'href="{e(passeio)}" target="_blank" rel="noopener" '
-                   f'aria-label="{e(rotulo_passeio(imovel))}: {e(nome)}"' if passeio
-                   else f'href="{ficha}" aria-label="Ver as fotos na ficha: {e(nome)}"')
-        # sem passeio o botão cheio já diz "Ver a ficha · N fotos": a legenda repetiria o link
-        trio = f'<div class="cartaz-trio"><a class="vitrine" {destino}>{quadros}</a>{legenda if passeio else ""}</div>'
-
-    if aluguel:
-        # valor escrito em palavra ("Condomínio, água e luz") não pesa como número
-        medidas = "".join(
-            f'<div class="medida{"" if any(c.isdigit() for c in valor) else " medida--palavra"}" '
-            f'{entra(200 + 45 * k)}><dt>{e(rotulo)}</dt><dd>{e(valor)}</dd></div>'
-            for k, (rotulo, valor) in enumerate(medidas_aluguel(imovel)))
-        fim_medidas = 200 + 45 * len(medidas_aluguel(imovel))
-        preco = f'{moeda(custo_mensal(imovel))}<small>/mês</small>'
-        wa_visita = wa_imovel(corretor, imovel)
-    else:
-        medidas = "".join(
-            f'<div class="medida" {entra(350 + 100 * k)}><dt>{e(rotulo)}</dt><dd>{e(valor)}</dd></div>'
-            for k, (rotulo, valor) in enumerate(medidas_venda(imovel)))
-        preco = moeda(valor_venda(imovel))
-        wa_visita = wa_compra(corretor, imovel)
-    medidas = f'<dl class="medidas">{medidas}</dl>' if medidas else ""
-    # no aluguel a frase e os botões entram depois da última linha da conta
-    atraso_chamada = '--atraso:240ms'
-    atraso_acoes = f'--atraso:{min(base, 300) + fim_medidas + 80}ms' if aluguel else '--atraso:300ms'
-    chamada = (f'<p class="cartaz-chamada" data-reveal style="{atraso_chamada}">{e(imovel["chamada"])}</p>'
-               if imovel.get("chamada") and not aluguel else "")
-    # o botão cheio é o passo mais rico que existe (passeio; sem ele, a ficha);
-    # o de contorno é sempre a visita, pelo WhatsApp
+    wa_visita = wa_imovel(corretor, imovel) if reservado else wa_compra(corretor, imovel)
     visita = (f'<a class="bt bt-fino" href="{e(wa_visita)}" target="_blank" rel="noopener">'
-              f'{"Avisar quando liberar" if reservado else "Agendar visita"}</a>')
+              f'{"Avisar quando liberar" if reservado else COMPRAR["agendar"]}</a>')
+    link_ficha = ""
     if passeio:
-        acoes = (f'<a class="bt bt-cheio" href="{e(passeio)}" target="_blank" rel="noopener">'
-                 f'{e(rotulo_passeio(imovel))}</a>{visita}')
+        cheio = (f'<a class="bt bt-cheio" href="{e(passeio)}" target="_blank" rel="noopener">'
+                 f'{e(rotulo_passeio(imovel))}</a>')
+        rotulo_ficha = (COMPRAR["ficha_link"].format(n=len(fotos)) if len(fotos) > 1 else "Ver a ficha")
+        link_ficha = f'<a href="{ficha}">{e(rotulo_ficha)}</a>'
     else:
-        rotulo_ficha = (COMPRAR["ficha_com_fotos"].format(n=len(fotos)) if len(fotos) > 1
-                        else "Ver a ficha")
-        acoes = f'<a class="bt bt-cheio" href="{ficha}">{e(rotulo_ficha)}</a>{visita}'
-    # a página já diz "à venda" no título: a etiqueta informa o tipo e o bairro
-    etiqueta = " · ".join(p for p in (
-        "Reservado" if reservado else "", imovel["tipo"],
-        imovel["bairro"] if imovel["bairro"] not in nome else "") if p)   # "Av. Getúlio Vargas" já diz o lugar
-    classes = ("cartaz" + (" cartaz--destaque" if imovel.get("destaque") else "")
-               + ("" if foto else " cartaz--sem-foto") + (" cartaz--com-trio" if trio else ""))
-    return f"""<article class="{classes}" id="v-{e(imovel['slug'])}" aria-labelledby="c-{e(imovel['slug'])}">
-  <span class="fio" data-reveal aria-hidden="true"></span>
+        rotulo_ficha = (COMPRAR["ficha_com_fotos"].format(n=len(fotos)) if len(fotos) > 1 else "Ver a ficha")
+        cheio = f'<a class="bt bt-cheio" href="{ficha}">{e(rotulo_ficha)}</a>'
+    slug = e(imovel["slug"])
+    return f"""<article class="casa{'' if foto else ' casa--sem-foto'}" id="v-{slug}" aria-labelledby="c-{slug}">
   {foto}
-  <div class="cartaz-texto">
-    <span class="etiqueta" {entra(0)}>{e(etiqueta)}</span>
-    <h2 class="bloco-titulo cartaz-nome" id="c-{e(imovel['slug'])}" {entra(80)}><a href="{ficha}">{titulo_linhas((nome,))}</a></h2>
-    <p class="cartaz-preco" {entra(220)}>{preco}</p>
-    {medidas}
-    {chamada}
-    <div class="acoes" data-reveal style="{atraso_acoes}">{acoes}</div>
+  <div class="casa-info">
+    <p class="sobre-linha">{e(etiqueta)}</p>
+    <h2 id="c-{slug}">{e(titulo)}</h2>
+    <p class="casa-medidas">{e(' · '.join(medidas))}</p>
+    <p class="preco">{moeda(valor_venda(imovel))}</p>
+    <div class="acoes">{cheio}{visita}</div>
+    <p class="casa-pe">{link_ficha}<span>{e(COMPRAR['role'])}</span></p>
   </div>
-  {trio}
 </article>"""
 
 
@@ -1480,49 +1261,40 @@ def rubrica(corretor: dict, link: str = "", prefixo: str = "", wa: str = "") -> 
 
 
 def pagina_comprar(corretor: dict, imoveis: list[dict], publicar: bool = False) -> str:
-    vendas = a_venda(imoveis)
+    """Porta Comprar: uma casa por tela (só a vitrine, ver VITRINE_MINIMO) e, depois da
+    última, a tela que chama o proprietário. Abaixo: como funciona, dúvidas e o convite."""
+    caminho = ROTAS["comprar"]
+    prefixo = prefixo_de(caminho)
+    vendas = vitrine_venda(imoveis)
     prazo = corretor["resposta_prometida"]
     tem_passeio = any(i.get("passeio_url") for i in vendas)
-    if vendas:
-        apoio = COMPRAR["apoio"] + (COMPRAR["apoio_passeio"] if tem_passeio else "")
-        contagem = "1 imóvel" if len(vendas) == 1 else f"{len(vendas)} imóveis"
-        sobrelinha = f"{COMPRAR['sobrelinha']} · {contagem}"
-    else:
-        apoio = COMPRAR["apoio_vazio"].format(prazo=prazo)
-        sobrelinha = COMPRAR["sobrelinha"]
-    quebra = COMPRAR["titulo_quebra_celular"]
-    partes_celular = tuple(parte for texto in COMPRAR["titulo"] for parte in (
-        (texto[:-len(quebra)].strip(), quebra) if quebra and texto.endswith(quebra) and texto != quebra
-        else (texto,)))
-    # índice com os preços: a página promete "o preço na página" e cumpre na primeira tela
-    indice = ""
-    if len(vendas) > 1:
-        indice = ('<nav class="cabeca-indice" aria-label="Imóveis à venda nesta página">' + "".join(
-            f'<a href="#v-{e(i["slug"])}"><span>{e(nome_curto(i))}</span><b>{moeda(valor_venda(i))}</b></a>'
-            for i in vendas) + '</nav>')
-    cabeca = f"""
-<section class="cabeca" aria-labelledby="t-pagina">
-  <div class="cabeca-miolo">
-    <p class="sobre-linha">{e(sobrelinha)}</p>
-    <h1 class="pagina-titulo" id="t-pagina" style="--larg:{larg(COMPRAR['titulo'])};--larg-c:{larg(partes_celular)}">{titulo_linhas(COMPRAR['titulo'], 1, quebra)}</h1>
-    <div class="cabeca-pe"><p class="bloco-apoio">{e(apoio)}</p>{indice}</div>
-  </div>
-</section>"""
+    wa_dono = e(wa_link(corretor, ENTRADA["mensagem_dono"]))
 
-    lista = ""
-    if vendas:
-        lista = ('<section class="bloco bloco--cartazes" id="a-venda" aria-label="Imóveis à venda">'
-                 '<div class="cartazes">'
-                 + "".join(cartaz_imovel(corretor, i, n) for n, i in enumerate(vendas))
-                 + '</div></section>')
+    telas = "".join(tela_casa(corretor, i, n, prefixo) for n, i in enumerate(vendas))
+    vazio = ("" if vendas else
+             f'<div class="casas-vazio"><p class="sobre-linha">{e(COMPRAR["sobrelinha"])}</p>'
+             f'<p class="casas-vazio-texto">{e(COMPRAR["apoio_vazio"].format(prazo=prazo))}</p></div>')
+    proxima = f"""<section class="casa-proxima" aria-labelledby="t-dono">
+  <p class="sobre-linha">{e(COMPRAR['dono_sobrelinha'])}</p>
+  <h2 id="t-dono">{e(COMPRAR['dono_titulo'])}</h2>
+  <p>{e(COMPRAR['dono_apoio'])}</p>
+  <a class="bt bt-cheio" href="{wa_dono}" target="_blank" rel="noopener">{e(COMPRAR['dono_botao'])}</a>
+</section>"""
+    lista = f"""
+<section class="casas" id="a-venda" aria-labelledby="t-pagina">
+  <h1 class="so-leitor" id="t-pagina">{e(COMPRAR['titulo_leitor'])}</h1>
+  {vazio}{telas}
+  {proxima}
+</section>"""
 
     passos = list(COMPRAR["etapas"])
     etapas = "".join(
         f'<li class="etapa" data-reveal style="--atraso:{200 + n * 140}ms"><span class="etapa-n">{n + 1:02d}</span>'
         f'<h3>{e(nome)}</h3><p>{e(texto)}</p></li>'
         for n, (nome, texto) in enumerate(passos))
+    base = corretor["site_url"].rstrip("/")
     # as mesmas etapas, visíveis na página, vão para os dados estruturados (checklist de GEO)
-    como_fazer = {'@type': 'HowTo', '@id': corretor["site_url"].rstrip("/") + '/comprar.html#como-funciona',
+    como_fazer = {'@type': 'HowTo', '@id': f'{base}/{caminho}#como-funciona',
                   'name': 'Como comprar um imóvel com ' + corretor['nome_pessoa'],
                   'step': [{'@type': 'HowToStep', 'position': n, 'name': nome, 'text': texto}
                            for n, (nome, texto) in enumerate(passos, 1)]}
@@ -1532,7 +1304,7 @@ def pagina_comprar(corretor: dict, imoveis: list[dict], publicar: bool = False) 
     <div class="cabeca-titulo"><p class="sobre-linha" data-reveal>{e(COMPRAR['como_sobrelinha'])}</p>
     <h2 class="bloco-titulo bloco-titulo--menor" id="t-como" style="--larg:{larg(COMPRAR['como_titulo'])}" data-reveal>{titulo_linhas(COMPRAR['como_titulo'])}</h2></div>
     <div class="como-quem"><p class="bloco-apoio" {reveal(1, 120)}>{e(COMPRAR['como_apoio'])}</p>
-    {rubrica(corretor, COMPRAR['rubrica_link'], wa=e(wa_link(corretor, corretor['mensagem_whatsapp_geral'])))}</div>
+    {rubrica(corretor, COMPRAR['rubrica_link'], prefixo=prefixo, wa=e(wa_link(corretor, corretor['mensagem_whatsapp_geral'])))}</div>
   </header>
   <ol class="etapas">{etapas}</ol>
 </section>"""
@@ -1542,43 +1314,47 @@ def pagina_comprar(corretor: dict, imoveis: list[dict], publicar: bool = False) 
     fecho = bloco_fecho(corretor, COMPRAR["fecho_titulo"],
                         tuple(frase.format(prazo=prazo) for frase in COMPRAR["fecho_apoio"]),
                         COMPRAR["fecho_botao"], wa, assinatura=False)
-    corpo = cabeca + lista + como + secao_duvidas(COMPRAR["faq_titulo"], faq) + fecho
+    corpo = lista + como + secao_duvidas(COMPRAR["faq_titulo"], faq) + fecho
 
     primeiro = next((i for i in vendas if fotos_imovel(i)), None)
     foto_topo = foto_url(primeiro, fotos_imovel(primeiro)[0]) if primeiro else ""
-    base = corretor["site_url"].rstrip("/")
     social = ((base + "/" + foto_topo, f"{primeiro['tipo']} em {primeiro['bairro']}, {primeiro['cidade']}")
               if foto_topo else None)
     return pagina(
         titulo=COMPRAR["titulo_pagina"], descricao=COMPRAR["descricao"],
-        corpo=corpo, corretor=corretor, imoveis=imoveis, ativo="comprar.html",
+        corpo=corpo, corretor=corretor, imoveis=imoveis, ativo=caminho, prefixo=prefixo,
         mensagem_wa=COMPRAR["mensagem_procura"], publicar=publicar, preload=foto_topo,
-        social=social, pele="comprar",
-        jsonld=jsonld(corretor, imoveis, "comprar.html", faq, extra=[como_fazer]))
+        social=social, pele="comprar", porta="comprar", barra=None,
+        jsonld=jsonld(corretor, imoveis, caminho, faq, extra=[como_fazer]))
 
 
 # --------------------------------------------------------------------------
-# alugar — imóveis para alugar, cada um com a conta do mês (pele "Marca forte")
-# A página é organizada em volta da conta: no cartaz, o número grande é o que se
-# paga por mês e as linhas dizem o que entra nele; na folha de papel, a conta de
-# entrada (primeiro aluguel + caução) de cada imóvel, que troca no toque.
+# alugar/ — a segunda pergunta (morar ou negócio) e as duas listas de aluguel
+# Duas portas (28/11/2026): alugar/ pergunta "para quê?"; alugar/morar/ e
+# alugar/comercial/ são a mesma peça, com texto próprio. Na lista, cada imóvel é
+# foto, nome e custo do mês; a conta do mês mora na ficha e a conta de entrada
+# (primeiro aluguel + caução) continua na página, trocando de imóvel no toque.
 # Texto novo desta página é proposta até Igor aprovar (IS-41).
-# Uma finalidade por vez: só as que estão neste dicionário usam a pele nova.
 # --------------------------------------------------------------------------
 
 ALUGAR = {
     "residencial": {
-        "arquivo": "alugar-residencial.html",
+        # nome da segunda porta: placa do topo, rótulo da lista e da ficha, trilha do JSON-LD
+        "rotulo": "Para morar",
         "titulo_pagina": "Aluguel residencial em Feira de Santana | Igor Santiago Imóveis",
-        "descricao": ("Imóveis para alugar em Feira de Santana, com a conta do mês na página: o aluguel, "
+        "descricao": ("Imóveis para alugar em Feira de Santana, com a conta do mês na ficha: o aluguel, "
                       "o que está incluso e o que fica à parte. Igor Santiago, CRECI-BA 28.140."),
-        "sobrelinha": "Alugar",
-        "titulo": ("Alugar em", "Feira de Santana."),
-        "titulo_quebra_celular": "Santana.",
-        "apoio": ("Cada imóvel com a conta do mês na página: o aluguel, o que está incluso "
-                  "e o que fica à\u00a0parte."),
+        # {n} entra por extenso ("Três imóveis para morar")
+        "titulo_um": "Um imóvel para morar",
+        "titulo_varios": "{n} imóveis para morar",
+        "titulo_vazio": "Para morar",
+        "apoio": "O custo do mês aparece na ficha de cada um.",
+        "apoio_um": "O custo do mês aparece na ficha.",
+        "tambem_venda": "Também à venda · {valor}",
+        # convite do botão preso ao pé da tela no celular
+        "barra": "Diga o que você procura",
         "apoio_vazio": ("Nenhum imóvel para alugar publicado neste momento. "
-                        "Diga o que procura: quem responde sou eu, em até {prazo}."),
+                        "Diga o que procura. {prazo} pelo WhatsApp."),
         "lista_rotulo": "Imóveis para alugar",
         "como_sobrelinha": "Como funciona",
         "como_titulo": ("Da conversa", "às chaves."),
@@ -1605,7 +1381,7 @@ ALUGAR = {
                  "Eu esclareço as condições do contrato com você antes da\u00a0assinatura."),
         "rubrica_link": "Minha trajetória",
         "fecho_titulo": ("Conte o que", "quer alugar."),
-        "fecho_apoio": ("Bairro, tipo de imóvel e quanto cabe no mês.", "Quem responde sou eu, em até {prazo}."),
+        "fecho_apoio": ("Bairro, tipo de imóvel e quanto cabe no mês.", "{prazo} pelo WhatsApp."),
         "fecho_botao": "Quero falar com Igor",
         "fecho_alternativa": "Prefiro falar pelo WhatsApp",
         "fecho_primeiro": "Apartamento",
@@ -1615,17 +1391,22 @@ ALUGAR = {
     },
     # a mesma peça do residencial; o que muda é o texto: quem aluga para o negócio lê custo fixo
     "comercial": {
-        "arquivo": "alugar-sala-comercial.html",
+        "rotulo": "Para o seu negócio",
         "titulo_pagina": "Sala comercial para alugar em Feira de Santana | Igor Santiago Imóveis",
         "descricao": ("Sala comercial para alugar em Feira de Santana, com o custo fixo do mês na página: "
                       "o aluguel e o que está incluso nele. Igor Santiago, CRECI-BA 28.140."),
-        "sobrelinha": "Comercial",
-        "titulo": ("Para o seu", "negócio."),
-        "titulo_quebra_celular": "",
-        "apoio": ("Espaço comercial em Feira de Santana, com o custo fixo do mês na página: "
-                  "o aluguel e o que está incluso nele."),
+        "titulo_um": "Um lugar para o seu negócio",
+        "titulo_varios": "Um lugar para o seu negócio",
+        "titulo_vazio": "Para o seu negócio",
+        "tambem_venda": "Também à venda · {valor}",
+        # quem não achou o tamanho certo diz o que precisa (a linha abre o WhatsApp)
+        "outro_titulo": "Precisa de outro tamanho ou de outro ponto?",
+        "outro_apoio": "Diga a metragem e a região. {prazo}.",
+        "barra": "Diga o que o seu negócio precisa",
+        "apoio": "Salas e pontos comerciais em Feira de Santana.",
+        "apoio_um": "Salas e pontos comerciais em Feira de Santana.",
         "apoio_vazio": ("Nenhum espaço comercial para alugar publicado neste momento. "
-                        "Diga o que procura: quem responde sou eu, em até {prazo}."),
+                        "Diga o que procura. {prazo} pelo WhatsApp."),
         "lista_rotulo": "Salas para alugar",
         "como_nome": "Como alugar uma sala comercial com {nome}",
         "como_sobrelinha": "Como funciona",
@@ -1653,7 +1434,7 @@ ALUGAR = {
                  "Eu confiro com você as condições para a atividade pretendida antes da assinatura."),
         "rubrica_link": "Minha trajetória",
         "fecho_titulo": ("Conte como é", "o seu negócio."),
-        "fecho_apoio": ("Quem responde sou eu, em até {prazo}.",),
+        "fecho_apoio": ("{prazo} pelo WhatsApp.",),
         "fecho_botao": "Quero falar com Igor",
         "fecho_alternativa": "Prefiro falar pelo WhatsApp",
         "fecho_primeiro": "Sala comercial",
@@ -1663,6 +1444,17 @@ ALUGAR = {
         # dúvidas de quem procura onde morar não entram na página de quem procura sala
         "faq_fora": ("Posso levar meu pet?", "Há opções mobiliadas?"),
     },
+}
+
+# A segunda pergunta ("alugar para quê?"): texto da prévia das duas portas (28/11/2026).
+ESCOLHA = {
+    "titulo_pagina": "Alugar em Feira de Santana: para morar ou para o seu negócio | Igor Santiago Imóveis",
+    "descricao": ("Imóveis para alugar em Feira de Santana, para morar ou para o seu negócio. "
+                  "Escolha o caminho e veja o custo do mês de cada um. Igor Santiago, CRECI-BA 28.140."),
+    "sobrelinha": "Alugar",
+    "titulo": "Alugar para quê?",
+    "ver": "Ver imóveis",
+    "vazio": "Nenhum disponível agora. Diga o que procura.",
 }
 
 NOMES_CONTAS = {"condominio": "condomínio", "iptu": "IPTU", "agua": "água", "luz": "luz",
@@ -1681,37 +1473,92 @@ def para_alugar(imoveis: list[dict], finalidade: str) -> list[dict]:
     return sorted(lista, key=lambda i: -custo_mensal(i))
 
 
-def medidas_aluguel(imovel: dict) -> list[tuple[str, str]]:
-    """Linhas do cartaz de aluguel: primeiro o que entra na conta do mês, depois o imóvel.
-    Só o que está na ficha; o que não foi informado aparece como "Consultar"."""
-    itens: list[tuple[str, str]] = []
-    inclusas = imovel.get("contas_inclusas", [])
-    if custo_mensal(imovel) != imovel["preco"]:
-        itens.append(("Aluguel", moeda(imovel["preco"])))
-    if imovel.get("condominio") and "condominio" not in inclusas:
-        itens.append(("Condomínio", moeda(imovel["condominio"])))
-    if imovel.get("iptu") and "iptu" not in inclusas:
-        itens.append(("IPTU ÷ 12", moeda(imovel["iptu"] // 12)))
-    if inclusas:
-        nomes = juntar_e([NOMES_CONTAS.get(c, c) for c in inclusas])
-        itens.append(("Incluso", nomes[:1].upper() + nomes[1:]))
-    if "iptu" not in inclusas and not imovel.get("iptu"):
-        itens.append(("IPTU", "À parte" if imovel.get("iptu_nao_incluido") == "sim" else "A confirmar"))
-    if imovel.get("finalidade") != "comercial":
-        if imovel.get("quartos"):
-            itens.append(("Quartos", str(imovel["quartos"])))
-        if imovel.get("suites"):
-            itens.append(("Suítes", str(imovel["suites"])))
-    elif imovel.get("area"):
-        itens.append(("Área", f"{metragem(imovel['area'])} m²"))
-    if imovel.get("vagas"):
-        itens.append(("Vagas", str(imovel["vagas"])))
-    mobilia = {"sim": "Mobiliado", "semi": "Semimobiliado"}.get(imovel.get("mobiliado", ""))
-    if mobilia:
-        itens.append(("Mobília", mobilia))
+def linha_aluguel(imovel: dict) -> str:
+    """Linha de apoio do imóvel na lista de aluguel: onde fica e o que tem, só com o que
+    está na ficha. Para morar: bairro e medidas ("Santa Mônica · 3 quartos, 1 suíte, 2
+    vagas"); sem medida informada, o tipo e o bairro. Comercial: quem aluga para o negócio
+    lê custo fixo, então a linha diz também o que o aluguel inclui. O bairro sai quando o
+    nome do imóvel já diz o lugar ("Av. Getúlio Vargas")."""
+    detalhes = [p for p in resumo(imovel).split(" · ") if p]
+    if imovel.get("mobiliado") == "sim":
+        detalhes.append("mobiliado")
+    local = "" if imovel["bairro"] in nome_curto(imovel) else imovel["bairro"]
+    if imovel.get("finalidade") == "comercial":
+        inclusas = [NOMES_CONTAS.get(c, c) for c in imovel.get("contas_inclusas", [])]
+        inclusos = (juntar_e(inclusas) + (" inclusos" if len(inclusas) > 1 else " incluso")
+                    if inclusas else "")
+        partes = [imovel["tipo"], local, ", ".join(detalhes), inclusos]
+    elif detalhes:
+        partes = [local, ", ".join(detalhes)]
+    else:
+        partes = [imovel["tipo"], local]
+    return " · ".join(p for p in partes if p)
+
+
+def item_aluguel(imovel: dict, textos: dict, n: int = 0, prefixo: str = "") -> str:
+    """Um imóvel na lista de aluguel: foto real grande, nome, custo do mês e a linha de
+    apoio. O item inteiro leva à ficha, onde está a conta. Sem foto real não há bloco de
+    imagem."""
+    fotos = fotos_imovel(imovel)
+    foto = ""
+    if fotos:
+        miniatura = fotos[0].parent / "_miniaturas" / "capa.webp"
+        largura, altura = dimensoes_imagem(miniatura if miniatura.is_file() else fotos[0]) or (1200, 900)
+        carga = 'fetchpriority="high"' if n == 0 else 'loading="lazy"'
+        foto = (f'<span class="imovel-foto"><img src="{e(foto_card_url(imovel, fotos[0], prefixo))}" '
+                f'alt="{e(imovel["tipo"])} em {e(imovel["bairro"])}, {e(imovel["cidade"])}" '
+                f'width="{largura}" height="{altura}" style="object-position:{e(imovel.get("foco_capa", "50% 50%"))}" '
+                f'{carga} decoding="async" /></span>')
+    marcas = []
+    if imovel.get("situacao") == "reservado":
+        marcas.append("Reservado")
     if imovel.get("preco_venda"):
-        itens.append(("Ou compra", moeda(imovel["preco_venda"])))
-    return itens
+        marcas.append(textos["tambem_venda"].format(valor=moeda(imovel["preco_venda"])))
+    etiqueta = f'<span class="imovel-marca">{e(" · ".join(marcas))}</span>' if marcas else ""
+    slug = e(imovel["slug"])
+    return f"""<a class="imovel-item{'' if foto else ' imovel-item--sem-foto'}" id="v-{slug}" href="{prefixo}imovel/{slug}.html" {reveal(min(n, 3), 90)}>
+  {foto}
+  <span class="imovel-linha"><b>{e(nome_curto(imovel))}</b><strong>{moeda(custo_mensal(imovel))}<small>/mês</small></strong></span>
+  <span class="imovel-dados">{e(linha_aluguel(imovel))}</span>
+  {etiqueta}
+</a>"""
+
+
+def contagem_aluguel(imoveis: list[dict], finalidade: str) -> str:
+    """Linha da pergunta "alugar para quê?": quantos imóveis há atrás de cada resposta e a
+    partir de quanto ("3 imóveis, a partir de R$ 1.600 por mês"). Valor = custo do mês."""
+    lista = para_alugar(imoveis, finalidade)
+    if not lista:
+        return ESCOLHA["vazio"]
+    menor = moeda(min(custo_mensal(i) for i in lista))
+    if len(lista) == 1:
+        nome = lista[0]["tipo"].lower() if finalidade == "comercial" else "imóvel"
+        return f"1 {nome}, {menor} por mês"
+    nome = "pontos comerciais" if finalidade == "comercial" else "imóveis"
+    return f"{len(lista)} {nome}, a partir de {menor} por mês"
+
+
+def pagina_alugar_escolha(corretor: dict, imoveis: list[dict], publicar: bool = False) -> str:
+    """A segunda pergunta: alugar para morar ou para o negócio. Uma escolha por tela."""
+    caminho = ROTAS["alugar"]
+    prefixo = prefixo_de(caminho)
+    caminhos = "".join(
+        f"""<a class="caminho" href="{prefixo}{ROTAS[finalidade]}">
+    <strong>{e(ALUGAR[finalidade]['rotulo'])}</strong>
+    <small>{e(contagem_aluguel(imoveis, finalidade))}</small>
+    <span class="entrar">{e(ESCOLHA['ver'])}</span>
+  </a>""" for finalidade in ("residencial", "comercial"))
+    corpo = f"""
+<section class="pergunta" aria-labelledby="t-pagina">
+  <header class="pergunta-cabeca"><p class="sobre-linha">{e(ESCOLHA['sobrelinha'])}</p>
+    <h1 id="t-pagina">{e(ESCOLHA['titulo'])}</h1></header>
+  {caminhos}
+</section>"""
+    return pagina(
+        titulo=ESCOLHA["titulo_pagina"], descricao=ESCOLHA["descricao"],
+        corpo=corpo, corretor=corretor, imoveis=imoveis, ativo=caminho, prefixo=prefixo,
+        publicar=publicar, pele="pergunta", porta="alugar", barra=None,
+        jsonld=jsonld(corretor, imoveis, caminho, []))
 
 
 def entrada_aluguel(imovel: dict) -> tuple[int, int, int] | None:
@@ -1729,10 +1576,10 @@ def faq_alugar(corretor: dict, finalidade: str) -> list[dict]:
     return [d for d in faq_global(corretor) if d["pergunta"] not in fora]
 
 
-def secao_entrada(textos: dict, lista: list[dict]) -> str:
-    """A conta de entrada, na folha de papel: uma conta por imóvel. Sem JS as contas ficam
-    uma abaixo da outra, cada uma com o nome do imóvel; com JS a lista da esquerda escolhe
-    qual aparece (a linha escolhida enche de laranja, o gesto da lista) e a conta soma."""
+def secao_entrada(textos: dict, lista: list[dict], prefixo: str = "") -> str:
+    """A conta de entrada: uma conta por imóvel. Sem JS as contas ficam uma abaixo da
+    outra, cada uma com o nome do imóvel; com JS a lista da esquerda escolhe qual aparece
+    e a conta soma. `prefixo`: caminho de volta à raiz, para o link da ficha."""
     contas, botoes = [], []
     for n, imovel in enumerate(lista):
         entrada = entrada_aluguel(imovel)
@@ -1766,7 +1613,7 @@ def secao_entrada(textos: dict, lista: list[dict]) -> str:
   <div class="conta-regua" aria-hidden="true"></div>
   <p class="conta-total" data-entrada-total="{total}" aria-label="{e(acessivel)}"><span class="conta-legenda">{e(textos["entrada_total"])}:</span> <strong>{moeda(total)}</strong></p>
   <p class="conta-nota">{e(textos["entrada_depois"].format(valor=moeda(mes), inclusos=inclusos, iptu=iptu))}
-    <a class="rubrica-link" href="imovel/{e(imovel["slug"])}.html">{e(textos["entrada_ficha"])}</a></p>
+    <a class="rubrica-link" href="{prefixo}imovel/{e(imovel["slug"])}.html">{e(textos["entrada_ficha"])}</a></p>
 </div>''')
     if not contas:
         return ""
@@ -1788,50 +1635,40 @@ def secao_entrada(textos: dict, lista: list[dict]) -> str:
 
 
 def pagina_alugar(corretor: dict, imoveis: list[dict], finalidade: str, publicar: bool = False) -> str:
+    """Lista de aluguel de uma finalidade (morar ou negócio): foto grande, nome e custo do
+    mês de cada imóvel; a conta mora na ficha. Abaixo da lista: como funciona, a conta de
+    entrada, as dúvidas e o formulário, que é o fecho da página."""
     textos = ALUGAR[finalidade]
-    nome_pagina = textos["arquivo"]
+    caminho = ROTAS[finalidade]
+    prefixo = prefixo_de(caminho)
     lista_imoveis = para_alugar(imoveis, finalidade)
     prazo = corretor["resposta_prometida"]
-    if lista_imoveis:
-        apoio = textos["apoio"]
-        contagem = "1 imóvel" if len(lista_imoveis) == 1 else f"{len(lista_imoveis)} imóveis"
-        sobrelinha = f"{textos['sobrelinha']} · {contagem}"
+    mensagem = corretor.get(textos.get("mensagem_do_cadastro", "")) or textos["mensagem"]
+    wa = e(wa_link(corretor, mensagem))
+    if not lista_imoveis:
+        titulo, apoio = textos["titulo_vazio"], textos["apoio_vazio"].format(prazo=prazo)
+    elif len(lista_imoveis) == 1:
+        titulo, apoio = textos["titulo_um"], textos["apoio_um"]
     else:
-        apoio = textos["apoio_vazio"].format(prazo=prazo)
-        sobrelinha = textos["sobrelinha"]
-    quebra = textos["titulo_quebra_celular"]
-    partes_celular = tuple(parte for texto in textos["titulo"] for parte in (
-        (texto[:-len(quebra)].strip(), quebra) if quebra and texto.endswith(quebra) and texto != quebra
-        else (texto,)))
-    # índice com o custo do mês: a página promete "a conta na página" e cumpre na primeira tela
-    indice = ""
-    if lista_imoveis:
-        def rotulo_indice(imovel: dict) -> str:
-            # com um imóvel só, o nome vem logo abaixo no cartaz: a linha diz o que o valor inclui
-            inclusas = [NOMES_CONTAS.get(c, c) for c in imovel.get("contas_inclusas", [])]
-            if len(lista_imoveis) > 1 or not inclusas or custo_mensal(imovel) != imovel["preco"]:
-                return nome_curto(imovel)
-            return juntar_e(inclusas) + (" inclusos" if len(inclusas) > 1 else " incluso")
-        indice = (f'<nav class="cabeca-indice" aria-label="{e(textos["lista_rotulo"])} nesta página">' + "".join(
-            f'<a href="#v-{e(i["slug"])}"><span>{e(rotulo_indice(i))}</span>'
-            f'<b>{moeda(custo_mensal(i))}<small>/mês</small></b></a>'
-            for i in lista_imoveis) + '</nav>')
+        quantos = numero_extenso(len(lista_imoveis))
+        titulo, apoio = textos["titulo_varios"].format(n=quantos[:1].upper() + quantos[1:]), textos["apoio"]
     cabeca = f"""
-<section class="cabeca" aria-labelledby="t-pagina">
-  <div class="cabeca-miolo">
-    <p class="sobre-linha">{e(sobrelinha)}</p>
-    <h1 class="pagina-titulo" id="t-pagina" style="--larg:{larg(textos['titulo'])};--larg-c:{larg(partes_celular)}">{titulo_linhas(textos['titulo'], 1, quebra)}</h1>
-    <div class="cabeca-pe"><p class="bloco-apoio">{e(apoio)}</p>{indice}</div>
-  </div>
+<section class="lista-cabeca" aria-labelledby="t-pagina">
+  <p class="sobre-linha">Alugar · {e(textos['rotulo'])}</p>
+  <h1 id="t-pagina">{e(titulo)}</h1>
+  <p class="lista-apoio">{e(apoio)}</p>
 </section>"""
 
-    cartazes = ""
+    lista = ""
     if lista_imoveis:
-        cartazes = (f'<section class="bloco bloco--cartazes" id="para-alugar" aria-label="{e(textos["lista_rotulo"])}">'
-                    '<div class="cartazes">'
-                    + "".join(cartaz_imovel(corretor, i, n, aluguel=True, vitrine=len(lista_imoveis) == 1)
-                              for n, i in enumerate(lista_imoveis))
-                    + '</div></section>')
+        outro = ""
+        if textos.get("outro_titulo"):
+            outro = (f'<a class="outro" href="{wa}" target="_blank" rel="noopener" data-reveal>'
+                     f'<b>{e(textos["outro_titulo"])}</b>'
+                     f'<small>{e(textos["outro_apoio"].format(prazo=prazo))}</small></a>')
+        lista = (f'<section class="imoveis" id="para-alugar" aria-label="{e(textos["lista_rotulo"])}">'
+                 + "".join(item_aluguel(i, textos, n, prefixo) for n, i in enumerate(lista_imoveis))
+                 + outro + '</section>')
 
     passos = list(textos["etapas"])
     etapas = "".join(
@@ -1839,7 +1676,7 @@ def pagina_alugar(corretor: dict, imoveis: list[dict], finalidade: str, publicar
         f'<h3>{e(nome)}</h3><p>{e(texto)}</p></li>'
         for n, (nome, texto) in enumerate(passos))
     base = corretor["site_url"].rstrip("/")
-    como_fazer = {'@type': 'HowTo', '@id': f'{base}/{nome_pagina}#como-funciona',
+    como_fazer = {'@type': 'HowTo', '@id': f'{base}/{caminho}#como-funciona',
                   'name': textos.get('como_nome', 'Como alugar um imóvel com {nome}').format(nome=corretor['nome_pessoa']),
                   'step': [{'@type': 'HowToStep', 'position': n, 'name': nome, 'text': texto}
                            for n, (nome, texto) in enumerate(passos, 1)]}
@@ -1854,34 +1691,33 @@ def pagina_alugar(corretor: dict, imoveis: list[dict], finalidade: str, publicar
 </section>"""
 
     faq = faq_alugar(corretor, finalidade)
-    mensagem = corretor.get(textos.get("mensagem_do_cadastro", "")) or textos["mensagem"]
-    wa = e(wa_link(corretor, mensagem))
     folha = f"""
 <div class="folha folha--alugar">
-  <span class="folha-telhado" data-reveal aria-hidden="true"></span>{secao_entrada(textos, lista_imoveis)}
+  <span class="folha-telhado" data-reveal aria-hidden="true"></span>{secao_entrada(textos, lista_imoveis, prefixo)}
   {secao_duvidas(textos['faq_titulo'], faq)}
   <footer class="folha-pe"><div class="folha-pe-miolo">
     <span class="fio" data-reveal aria-hidden="true"></span>
     <p class="folha-nota" data-reveal style="--atraso:220ms">{e(textos['nota'])}</p>
-    {rubrica(corretor, textos['rubrica_link'], wa=wa)}
+    {rubrica(corretor, textos['rubrica_link'], prefixo=prefixo, wa=wa)}
   </div></footer>
 </div>"""
 
-    fecho = formulario_lead(corretor, publicar, fecho={
+    fecho = formulario_lead(corretor, publicar, prefixo=prefixo, fecho={
         "titulo": textos["fecho_titulo"], "apoio": textos["fecho_apoio"], "botao": textos["fecho_botao"],
         "alternativa": textos["fecho_alternativa"], "wa": wa, "primeiro": textos["fecho_primeiro"]})
-    corpo = cabeca + cartazes + como + folha + fecho
+    corpo = cabeca + lista + como + folha + fecho
 
     primeiro = next((i for i in lista_imoveis if fotos_imovel(i)), None)
-    foto_topo = foto_url(primeiro, fotos_imovel(primeiro)[0]) if primeiro else ""
-    social = ((base + "/" + foto_topo, f"{primeiro['tipo']} em {primeiro['bairro']}, {primeiro['cidade']}")
-              if foto_topo else None)
+    foto_topo = foto_card_url(primeiro, fotos_imovel(primeiro)[0]) if primeiro else ""
+    social_foto = foto_url(primeiro, fotos_imovel(primeiro)[0]) if primeiro else ""
+    social = ((base + "/" + social_foto, f"{primeiro['tipo']} em {primeiro['bairro']}, {primeiro['cidade']}")
+              if social_foto else None)
     return pagina(
         titulo=textos["titulo_pagina"], descricao=textos["descricao"],
-        corpo=corpo, corretor=corretor, imoveis=imoveis, ativo=nome_pagina,
+        corpo=corpo, corretor=corretor, imoveis=imoveis, ativo=caminho, prefixo=prefixo,
         mensagem_wa=mensagem, publicar=publicar, preload=foto_topo,
-        social=social, pele="alugar",
-        jsonld=jsonld(corretor, imoveis, nome_pagina, faq, extra=[como_fazer]))
+        social=social, pele="alugar", porta="alugar", sub=finalidade, barra=textos["barra"],
+        jsonld=jsonld(corretor, imoveis, caminho, faq, extra=[como_fazer]))
 
 
 def secao_mapa_bairros(imoveis: list[dict]) -> str:
@@ -1972,7 +1808,7 @@ def pagina_catalogo(corretor: dict, imoveis: list[dict], publicar: bool = False)
     <div class="grade-cards" id="lista">{cards}</div>
     <p class="vazio" id="vazio" hidden>Nenhum imóvel com esses filtros.
        <button type="button" class="link-botao" id="limpar2">Limpar filtros</button>
-       ou <a href="alugar-residencial.html#quero-alugar">conte o que procura</a>.</p>
+       ou <a href="{ROTAS['residencial']}#quero-alugar">conte o que procura</a>.</p>
   </div>
 </section>
 """
@@ -1980,7 +1816,7 @@ def pagina_catalogo(corretor: dict, imoveis: list[dict], publicar: bool = False)
         titulo="Imóveis para alugar em Feira de Santana | Igor Santiago Imóveis",
         descricao="Aluguel residencial e comercial em Feira de Santana. Compare bairros, custos mensais e condições; fale direto com Igor Santiago, CRECI-BA 28.140.",
         corpo=corpo, publicar=publicar, jsonld=jsonld(corretor, imoveis, "imoveis.html", []), corretor=corretor, imoveis=imoveis,
-        ativo="imoveis.html")
+        ativo="imoveis.html", porta="alugar")
 
 
 # --------------------------------------------------------------------------
@@ -2021,30 +1857,32 @@ FICHA = {
     "passeio_apoio": ("Uma página só deste imóvel, cômodo a cômodo, com fotos reais. "
                       "Quem chega para a visita já conhece {o_imovel}."),
     "fecho_titulo": ("A visita", "é comigo."),
-    "fecho_apoio": ("Agendada pelo WhatsApp e acompanhada por mim.",
-                    "Quem responde sou eu, em até {prazo}."),
+    "fecho_apoio": ("Agendada pelo WhatsApp e acompanhada por mim.", "{prazo}."),
     "fecho_titulo_reservado": ("Proposta", "em análise."),
-    "fecho_apoio_reservado": ("Posso registrar seu interesse como segunda opção.",
-                              "Quem responde sou eu, em até {prazo}."),
-    "voltar": {"comprar.html": "Ver os imóveis à venda",
-               "alugar-residencial.html": "Ver os imóveis para alugar",
-               "alugar-sala-comercial.html": "Ver as salas para alugar"},
+    "fecho_apoio_reservado": ("Posso registrar seu interesse como segunda opção.", "{prazo}."),
+    # o voltar da ficha leva sempre para a lista do mesmo tipo, nunca para outro
+    "voltar": {"comprar": "Ver os imóveis à venda",
+               "residencial": "Ver os outros imóveis para morar",
+               "comercial": "Ver outros pontos para o seu negócio"},
+    # ficha de aluguel que também aceita compra: o título da aba não diz só "Aluguel"
+    "titulo_aluguel_ou_venda": "{tipo}{predio} para alugar ou comprar – {bairro}, {cidade}",
 }
 
-# (como a folha chama o imóvel, como o botão do passeio chama o imóvel)
+# (como a folha chama o imóvel, onde o botão do passeio diz que a pessoa entra)
 ARTIGO_TIPO = {
-    "Casa": ("A casa", "pela casa"), "Casa em condomínio": ("A casa", "pela casa"),
-    "Apartamento": ("O apartamento", "pelo apartamento"), "Cobertura": ("A cobertura", "pela cobertura"),
-    "Sala comercial": ("A sala", "pela sala"), "Loja": ("A loja", "pela loja"),
+    "Casa": ("A casa", "na casa"), "Casa em condomínio": ("A casa", "na casa"),
+    "Apartamento": ("O apartamento", "no apartamento"), "Cobertura": ("A cobertura", "na cobertura"),
+    "Sala comercial": ("A sala", "na sala"), "Loja": ("A loja", "na loja"),
 }
 
 
 def artigo_tipo(imovel: dict) -> tuple[str, str]:
-    return ARTIGO_TIPO.get(imovel.get("tipo", ""), ("O imóvel", "pelo imóvel"))
+    return ARTIGO_TIPO.get(imovel.get("tipo", ""), ("O imóvel", "no imóvel"))
 
 
 def rotulo_passeio(imovel: dict) -> str:
-    return "Passear " + artigo_tipo(imovel)[1]
+    """Botão do passeio: "Entrar na casa" (o mesmo texto na vitrine e na ficha)."""
+    return "Entrar " + artigo_tipo(imovel)[1]
 
 
 VIDEO_MINIMO = 5  # segundos
@@ -2116,13 +1954,16 @@ def lista_pontos(itens: list[str], classe: str) -> str:
     return (f'<p class="{classe} pontos">' + ''.join(f'<span>{e(i)}</span>' for i in itens if i) + '</p>')
 
 
-def secao_do_imovel(imovel: dict) -> tuple[str, str]:
-    """Rótulo e página da lista a que o imóvel pertence: menu, trilha e JSON-LD."""
+def secao_do_imovel(imovel: dict) -> tuple[str, str, list[tuple[str, str]]]:
+    """Onde o imóvel mora no site: a porta e a segunda linha que o topo marca, e o caminho
+    de volta, do mais largo para a lista do próprio tipo [(rótulo, endereço), ...]. Vale
+    para o topo, o rótulo da ficha e a trilha do JSON-LD. Aluguel que também aceita compra
+    continua na porta Alugar."""
     if imovel["operacao"] == "venda":
-        return "Comprar", "comprar.html"
-    if imovel.get("finalidade") == "comercial":
-        return "Comercial", "alugar-sala-comercial.html"
-    return "Alugar", "alugar-residencial.html"
+        return "comprar", "", [("Comprar", ROTAS["comprar"])]
+    finalidade = "comercial" if imovel.get("finalidade") == "comercial" else "residencial"
+    return "alugar", finalidade, [("Alugar", ROTAS["alugar"]),
+                                  (ALUGAR[finalidade]["rotulo"], ROTAS[finalidade])]
 
 
 def _tira(quadros: str, contador: str, rotulo: str, anterior: str, proxima: str) -> str:
@@ -2244,13 +2085,18 @@ def pagina_imovel(corretor: dict, imovel: dict, imoveis: list[dict], publicar: b
     prazo = corretor['resposta_prometida']
     nome = nome_ficha(imovel)
     partes = partir_nome(nome)
-    rotulo_secao, pagina_secao = secao_do_imovel(imovel)
+    porta, sub, trilha = secao_do_imovel(imovel)
+    lista_volta = trilha[-1][1]          # a lista do mesmo tipo do imóvel
+    no_pagina = f"imovel/{imovel['slug']}.html"
     rotulo_visita = 'Avisar quando liberar' if reservado else 'Agendar visita'
     wa_visita = e(wa_compra(corretor, imovel) if venda and not reservado else wa_imovel(corretor, imovel))
 
     # --- em cima: nome, preço e a rua de fotos --------------------------------
-    etiqueta = ('Reservado' if reservado else 'À venda' if venda
-                else 'Aluguel ou venda' if imovel.get('preco_venda') else 'Aluguel')
+    # a placa do topo e o rótulo já dizem a porta (comprar ou alugar): a etiqueta só
+    # aparece quando acrescenta algo
+    etiqueta = ('Reservado' if reservado else
+                'Aluguel ou venda' if imovel.get('preco_venda') and not venda else '')
+    etiqueta = f'<span class="etiqueta">{etiqueta}</span>' if etiqueta else ''
     # o bairro só entra quando não é o próprio nome do imóvel; a cidade entra sempre
     locais = [imovel['tipo']] + ([] if imovel['bairro'] in nome else [imovel['bairro']]) + [imovel['cidade']]
     preco_html = moeda(imovel['preco']) + ('' if venda else '<small>/mês</small>')
@@ -2287,11 +2133,14 @@ def pagina_imovel(corretor: dict, imovel: dict, imoveis: list[dict], publicar: b
         fim = (tira_fim(FICHA['fim_passeio'], sobre_fim, rotulo_passeio(imovel), e(passeio)) if passeio
                else tira_fim(FICHA['fim_visita'], sobre_fim, rotulo_visita, wa_visita))
     tira = tira_fotos(imovel, fim)
+    # o rótulo da ficha repete o que a placa do topo marca, e cada parte leva de volta
+    caminho_html = '<i aria-hidden="true">·</i>'.join(
+        f'<a href="../{endereco}">{e(rotulo)}</a>' for rotulo, endereco in trilha)
     topo = f"""
 <section class="ficha-topo{'' if tira else ' ficha-topo--sem-foto'}" aria-labelledby="t-pagina">
   <div class="ficha-id">
-    <nav class="trilha" aria-label="Você está em"><a href="../index.html">Início</a><i aria-hidden="true">/</i><a href="../{pagina_secao}">{rotulo_secao}</a><i aria-hidden="true">/</i><span>{e(nome)}</span></nav>
-    <div class="ficha-rotulo"><span class="etiqueta">{etiqueta}</span>{lista_pontos(locais, 'ficha-tipo')}</div>
+    <nav class="trilha" aria-label="Você está em">{caminho_html}</nav>
+    <div class="ficha-rotulo">{etiqueta}{lista_pontos(locais, 'ficha-tipo')}</div>
     <h1 class="ficha-h1" id="t-pagina"><span class="pagina-titulo" style="--larg:{larg(partes)}">{titulo_linhas(partes)}</span>
       <span class="so-leitor">{e(imovel['titulo'])}</span></h1>
   </div>
@@ -2386,8 +2235,8 @@ def pagina_imovel(corretor: dict, imovel: dict, imoveis: list[dict], publicar: b
     <div class="acoes" {reveal(2, 120)}><a class="bt bt-cheio" href="{e(passeio)}" target="_blank" rel="noopener">{e(rotulo_passeio(imovel))}</a></div></div>
   </header>
 </section>"""
-    volta = (f'<p class="fecho-volta"><a class="rubrica-link" href="../{pagina_secao}">'
-             f'{e(FICHA["voltar"][pagina_secao])}</a></p>')
+    volta = (f'<p class="fecho-volta"><a class="rubrica-link" href="../{lista_volta}">'
+             f'{e(FICHA["voltar"][sub or porta])}</a></p>')
     chave = '_reservado' if reservado else ''
     fecho = bloco_fecho(corretor, FICHA['fecho_titulo' + chave],
                         tuple(frase.format(prazo=prazo) for frase in FICHA['fecho_apoio' + chave]),
@@ -2403,6 +2252,9 @@ def pagina_imovel(corretor: dict, imovel: dict, imoveis: list[dict], publicar: b
     descricao_partes = [f"Aluguel de {imovel['tipo'].lower()}"
                         + (f" no {predio}" if predio else "")
                         + f" – {imovel['bairro']}, {imovel['cidade']}: {moeda(imovel['preco'])}/mês."]
+    if imovel.get('preco_venda') and not venda:
+        titulo_seo = FICHA["titulo_aluguel_ou_venda"].format(
+            tipo=imovel['tipo'], predio=complemento_predio, bairro=imovel['bairro'], cidade=imovel['cidade'])
     if venda:
         no_predio = f" no {predio}" if predio and predio != imovel['bairro'] else ""
         titulo_seo = (f"{imovel['tipo']} à venda{no_predio} – {imovel['bairro']}, "
@@ -2420,9 +2272,9 @@ def pagina_imovel(corretor: dict, imovel: dict, imoveis: list[dict], publicar: b
         titulo=titulo_seo,
         descricao=descricao_seo,
         corpo=corpo, corretor=corretor, imoveis=imoveis,
-        ativo=pagina_secao, prefixo="../", publicar=publicar, imovel=imovel,
-        no_pagina=f"imovel/{imovel['slug']}.html", pele="ficha",
-        jsonld=jsonld(corretor, imoveis, f"imovel/{imovel['slug']}.html", imovel["duvidas"]),
+        ativo=no_pagina, prefixo=prefixo_de(no_pagina), publicar=publicar, imovel=imovel,
+        no_pagina=no_pagina, pele="ficha", porta=porta, sub=sub,
+        jsonld=jsonld(corretor, imoveis, no_pagina, imovel["duvidas"]),
         mensagem_wa=(f"Olá, Igor. Vi no seu site o imóvel \"{imovel['titulo']}\" "
                      f"e gostaria de agendar uma visita."))
 
@@ -2607,19 +2459,22 @@ def pagina_privacidade(corretor: dict, imoveis: list[dict], publicar: bool = Fal
 
 
 def pagina_404(corretor: dict, imoveis: list[dict], publicar: bool = False) -> str:
-    corpo = """
+    # O servidor entrega esta página em qualquer endereço que não existe, em qualquer
+    # profundidade ("/alugar/algo/errado"): os links partem da raiz ("/"), não da pasta.
+    raiz = "/"
+    corpo = f"""
 <section class="cabeca-pagina">
   <div class="wrap">
     <h1>Página não encontrada</h1>
     <p>O endereço não existe ou o imóvel saiu do catálogo.</p>
-    <a class="btn btn-principal" href="imoveis.html">Ver imóveis para alugar</a>
-    <a class="btn btn-claro" href="alugar-residencial.html#quero-alugar">Conte o que procura</a>
+    <a class="btn btn-principal" href="{raiz}{ROTAS['comprar']}">Ver imóveis à venda</a>
+    <a class="btn btn-claro" href="{raiz}{ROTAS['alugar']}">Ver imóveis para alugar</a>
   </div>
 </section>
 """
     return pagina(titulo="Página não encontrada — Igor Santiago Imóveis",
                   descricao="Página não encontrada.", corpo=corpo, publicar=publicar, jsonld=jsonld(corretor, imoveis, "404.html", []),
-                  corretor=corretor, imoveis=imoveis, ativo="")
+                  corretor=corretor, imoveis=imoveis, ativo="", prefixo=raiz)
 
 
 # --------------------------------------------------------------------------
@@ -2658,8 +2513,8 @@ def jsonld(corretor: dict, imoveis: list[dict], no_pagina: str, faq: list[dict],
         {'@type': 'WebPage', '@id': url + '#pagina', 'url': url, 'inLanguage': 'pt-BR',
          'isPartOf': {'@id': site}, 'about': {'@id': agente}},
     ]
-    for slug, nome, pagina_servico in [('venda', 'Compra e venda de imóveis', 'comprar.html'),
-                                      ('locacao', 'Locação residencial e comercial', 'imoveis.html'),
+    for slug, nome, pagina_servico in [('venda', 'Compra e venda de imóveis', ROTAS['comprar']),
+                                      ('locacao', 'Locação residencial e comercial', ROTAS['alugar']),
                                       ('administracao', 'Administração de imóveis', 'administracao.html')]:
         grafo.append({'@type': 'Service', '@id': base + '/#' + slug, 'name': nome,
                       'serviceType': nome, 'provider': {'@id': agente},
@@ -2670,9 +2525,9 @@ def jsonld(corretor: dict, imoveis: list[dict], no_pagina: str, faq: list[dict],
              'acceptedAnswer': {'@type': 'Answer', 'text': d['resposta']}} for d in faq]})
     grafo.extend(extra or [])
     # a lista da página, na mesma ordem em que aparece na tela
-    listados, nome_lista = (a_venda(imoveis), 'Imóveis à venda') if no_pagina == 'comprar.html' else ([], '')
+    listados, nome_lista = (vitrine_venda(imoveis), 'Imóveis à venda') if no_pagina == ROTAS['comprar'] else ([], '')
     for finalidade, textos in ALUGAR.items():
-        if no_pagina == textos['arquivo']:
+        if no_pagina == ROTAS[finalidade]:
             listados, nome_lista = para_alugar(imoveis, finalidade), textos['lista_rotulo']
     if listados:
         grafo.append({'@type': 'ItemList', '@id': url + '#lista', 'name': nome_lista,
@@ -2708,11 +2563,13 @@ def jsonld(corretor: dict, imoveis: list[dict], no_pagina: str, faq: list[dict],
             {'@type': 'RealEstateListing', '@id': url + '#anuncio', 'url': url,
              'name': ficha['titulo'], 'description': ' '.join(ficha.get('descricao', [])),
              'image': imagens, 'mainEntity': item, 'offers': offer},
+            # a mesma trilha do topo e do rótulo da ficha: início, porta, lista do tipo, imóvel
             {'@type': 'BreadcrumbList', '@id': url + '#breadcrumb', 'itemListElement': [
-                {'@type': 'ListItem', 'position': 1, 'name': 'Início', 'item': base + '/'},
-                {'@type': 'ListItem', 'position': 2, 'name': secao_do_imovel(ficha)[0],
-                 'item': base + '/' + secao_do_imovel(ficha)[1]},
-                {'@type': 'ListItem', 'position': 3, 'name': nome_ficha(ficha), 'item': url}]},
+                {'@type': 'ListItem', 'position': n, 'name': nome, 'item': item_url}
+                for n, (nome, item_url) in enumerate(
+                    [('Início', base + '/')]
+                    + [(rotulo, base + '/' + endereco) for rotulo, endereco in secao_do_imovel(ficha)[2]]
+                    + [(nome_ficha(ficha), url)], 1)]},
         ])
     # Escape HTML delimiters without corrupting JSON; no demo Offer is emitted.
     texto = json.dumps({'@context': 'https://schema.org', '@graph': grafo}, ensure_ascii=False).replace('<', '\\u003c')
@@ -2724,7 +2581,8 @@ def escrever_llms_txt(corretor: dict, urls: list[str], publicar: bool) -> None:
     linhas = [f"# {corretor['nome_marca']}", '',
               '> ' + ('Site de corretagem.' if publicar else 'Prévia local: imóveis fictícios de demonstração. Não são ofertas reais.'),
               '', corretor['posicionamento'], corretor['creci'], '', '## Páginas', '']
-    linhas.extend(f'- [{u}]({base}/{u})' for u in urls)
+    # a capa tem endereço vazio: o rótulo dela é o nome do site (link sem texto não se lê)
+    linhas.extend(f'- [{u or "início"}]({base}/{u})' for u in urls)
     if publicar:
         linhas.extend(['', '## Imóveis disponíveis', ''])
         for imovel in ler_imoveis():
@@ -2781,7 +2639,9 @@ def escrever_auxiliares(corretor: dict, imoveis: list[dict], publicar: bool) -> 
 
     arquivos = sorted(p.relative_to(SAIDA).as_posix() for p in SAIDA.rglob('*.html')
                       if p.name not in {'404.html', 'obrigado.html'})
-    urls = ['' if u == 'index.html' else u for u in arquivos]
+    # página de pasta (comprar/index.html) é publicada no endereço da pasta (comprar/)
+    urls = [u[:-len('index.html')] if u == 'index.html' or u.endswith('/index.html') else u
+            for u in arquivos]
     try:
         estado_anterior = json.loads(SITEMAP_STATE.read_text(encoding='utf-8'))
     except (OSError, json.JSONDecodeError):
@@ -2848,6 +2708,9 @@ def pendencias(corretor: dict, imoveis: list[dict]) -> list[str]:
                 faltas.append(f"{imovel['_arquivo'].parent.name}/ficha.md → {campo}")
         if not imovel["duvidas"]:
             faltas.append(f"{imovel['_arquivo'].parent.name}/ficha.md → Dúvidas comuns (IS-5)")
+        if imovel.get("operacao") == "venda" and imovel.get("preco", 0) < VITRINE_MINIMO:
+            faltas.append(f"{ficha} → à venda por menos de {moeda(VITRINE_MINIMO)}: fica fora da porta "
+                          "Comprar (a vitrine) e de qualquer lista; só se chega à ficha pelo link direto")
         pasta_fotos = imovel["_arquivo"].parent / "fotos-tratadas"
         if not pasta_fotos.is_dir() or not any(pasta_fotos.iterdir()):
             faltas.append(f"{imovel['_arquivo'].parent.name}/fotos-tratadas/ → vazia")
@@ -2946,15 +2809,21 @@ def main(argv: list[str]) -> int:
                 if poster.exists():
                     shutil.copy2(poster, destino_video / poster.name)
 
-    paginas = {'index.html': pagina_home, 'comprar.html': pagina_comprar,
+    def gravar(caminho: str, documento: str) -> None:
+        destino = SAIDA / arquivo_de(caminho)
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_text(documento, encoding='utf-8')
+
+    paginas = {'index.html': pagina_home, ROTAS['comprar']: pagina_comprar,
+               ROTAS['alugar']: pagina_alugar_escolha,
                'imoveis.html': pagina_catalogo,
                'sobre.html': pagina_sobre,
                'privacidade.html': pagina_privacidade, '404.html': pagina_404,
                'obrigado.html': pagina_obrigado, 'administracao.html': pagina_administracao}
-    for nome, render in paginas.items():
-        (SAIDA / nome).write_text(render(corretor, imoveis, publicar=publicar), encoding='utf-8')
-    for nome, finalidade in [('alugar-sala-comercial.html', 'comercial'), ('alugar-residencial.html', 'residencial')]:
-        (SAIDA / nome).write_text(pagina_segmento(corretor, imoveis, finalidade, publicar), encoding='utf-8')
+    for caminho, render in paginas.items():
+        gravar(caminho, render(corretor, imoveis, publicar=publicar))
+    for finalidade in ('comercial', 'residencial'):
+        gravar(ROTAS[finalidade], pagina_segmento(corretor, imoveis, finalidade, publicar))
     for imovel in imoveis:
         (SAIDA / "imovel" / f"{imovel['slug']}.html").write_text(
             pagina_imovel(corretor, imovel, imoveis, publicar), encoding="utf-8")

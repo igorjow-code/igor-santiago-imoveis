@@ -18,6 +18,37 @@ assets/           CSS, JS, favicon
 publico/          saída gerada (não versionada — Netlify gera a cada deploy)
 ```
 
+## Duas portas (28/11/2026)
+
+O site tem duas entradas, e a capa é só a escolha entre elas:
+
+```
+/                    entrada: Comprar ou Alugar, cada palavra em meia tela, foto real atrás
+/comprar/            a vitrine: uma casa por tela, só imóvel à venda a partir de R$ 500 mil
+/alugar/             a segunda pergunta: para morar ou para o seu negócio
+/alugar/morar/       lista de aluguel residencial (o aluguel que também aceita compra fica aqui)
+/alugar/comercial/   lista de aluguel comercial
+/imovel/<slug>.html  ficha do imóvel (endereço não mudou)
+```
+
+- Cada seção é uma pasta com `index.html`. Os endereços ficam em `ROTAS`, no `build_site.py`.
+- Os endereços antigos (`comprar.html`, `alugar-residencial.html`, `alugar-sala-comercial.html`)
+  redirecionam pelo `netlify.toml`; a lista é `REDIRECIONAMENTOS` e o teste confere os dois.
+- O valor mínimo da vitrine é `VITRINE_MINIMO`. Venda abaixo dele não entra em lista nenhuma e
+  aparece no `--check`.
+- O topo de toda página interna (`cabecalho`) repete Comprar e Alugar, com risco laranja na
+  porta atual; dentro de Alugar, a segunda linha marca morar ou negócio.
+- A pele (serifa Fraunces, fio de 1px, botão reto, fundo escuro) mora em
+  `assets/duas-portas.css`, carregado depois de `styles.css`. O `styles.css` não foi alterado
+  e no `script.js` mudou só o observador do preço na ficha (ele mede a linha do preço
+  inteira, entre o topo preso e a barra do pé): o que era da
+  capa antiga e do cartaz ficou lá sem uso, para uma limpeza posterior, de propósito (menos
+  conflito enquanto dois lados mexem no mesmo arquivo).
+- Cada imóvel mora numa porta só. Anúncio de venda vai para Comprar; aluguel que também
+  aceita compra fica em Alugar, com a marca "também à venda", qualquer que seja o valor.
+- O texto de prazo é `resposta_prometida` em `dados/corretor.json` ("Atendimento imediato").
+  Nenhuma página diz por quem ou por qual meio o atendimento é feito além do WhatsApp.
+
 Fotos reais: use `importar_fotos.py` para converter um ZIP ou pasta exportados do Google
 Fotos. O script reduz as imagens, remove metadados e grava em
 `dados/imoveis/<slug>/fotos-tratadas/`, em ordem pelo nome original. Para uma pasta/ZIP:
