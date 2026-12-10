@@ -1,7 +1,7 @@
 ---
 slug: casa-terra-azul
-titulo: Casa de 4 quartos no Terra Azul
-nome_curto: Terra Azul
+titulo: Casa de 4 quartos no Bosque Terrazzul
+nome_curto: Bosque Terrazzul
 titulo_capa: Casa de | 4 quartos
 operacao: venda
 finalidade: residencial
@@ -24,7 +24,7 @@ rascunho: false
 ---
 
 ## Descrição
-Casa de 236,91 m² construídos em terreno de 200 m², no Terra Azul, em Feira de Santana. São 4 quartos, 3 suítes (uma delas com varanda), sala com pé-direito duplo, cozinha com ilha e piscina.
+Casa de 236,91 m² construídos em terreno de 200 m², no Bosque Terrazzul, em Feira de Santana. São 4 quartos, 3 suítes (uma delas com varanda), sala com pé-direito duplo, cozinha com ilha e piscina.
 
 A casa é entregue com acabamento completo: iluminação embutida em LED, escada com guarda-corpo de vidro, lavabo e bancadas instaladas. Não acompanha móveis.
 
@@ -52,7 +52,7 @@ Não. A casa é entregue com acabamento completo e sem móveis. Os móveis que a
 236,91 m² construídos, em terreno de 200 m², com 4 quartos, 3 suítes.
 
 ### Onde fica?
-No Terra Azul, em Feira de Santana (BA). A localização exata é enviada ao agendar a visita.
+No Bosque Terrazzul, em Feira de Santana (BA). A localização exata é enviada ao agendar a visita.
 
 ### Como conhecer a casa antes da visita?
 Pelo passeio online, que percorre a casa cômodo a cômodo. A visita presencial é agendada pelo WhatsApp e acompanhada por mim.
