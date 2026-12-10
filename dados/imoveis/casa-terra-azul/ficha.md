@@ -1,8 +1,8 @@
 ---
 slug: casa-terra-azul
-titulo: Casa de 4 suítes no Terra Azul
+titulo: Casa de 4 quartos no Terra Azul
 nome_curto: Terra Azul
-titulo_capa: Casa de | 4 suítes
+titulo_capa: Casa de | 4 quartos
 operacao: venda
 finalidade: residencial
 tipo: Casa
@@ -11,7 +11,8 @@ cidade: Feira de Santana
 preco: 1600000
 area: 236,91
 area_terreno: 200
-suites: 4
+quartos: 4
+suites: 3
 passeio_url: https://terra-azul-passeio.netlify.app/
 foco_capa: 50% 46%
 fotos_cartaz: 05, 08, 21
@@ -23,14 +24,14 @@ rascunho: false
 ---
 
 ## Descrição
-Casa de 236,91 m² construídos em terreno de 200 m², no Terra Azul, em Feira de Santana. São 4 suítes, uma delas com varanda, sala com pé-direito duplo, cozinha com ilha e piscina.
+Casa de 236,91 m² construídos em terreno de 200 m², no Terra Azul, em Feira de Santana. São 4 quartos, 3 suítes (uma delas com varanda), sala com pé-direito duplo, cozinha com ilha e piscina.
 
 A casa é entregue com acabamento completo: iluminação embutida em LED, escada com guarda-corpo de vidro, lavabo e bancadas instaladas. Não acompanha móveis.
 
 Valor de venda: R$ 1.600.000. As condições de pagamento são tratadas diretamente comigo. A localização exata é enviada ao agendar a visita.
 
 ## Destaques
-- 4 suítes, uma delas com varanda.
+- 4 quartos, 3 suítes (uma delas com varanda).
 - 236,91 m² construídos em terreno de 200 m².
 - Sala com pé-direito duplo.
 - Cozinha com ilha.
@@ -48,7 +49,7 @@ R$ 1.600.000. As condições de pagamento são tratadas diretamente comigo.
 Não. A casa é entregue com acabamento completo e sem móveis. Os móveis que aparecem no passeio são uma simulação feita com inteligência artificial, apenas como sugestão de decoração.
 
 ### Qual é o tamanho da casa?
-236,91 m² construídos, em terreno de 200 m², com 4 suítes.
+236,91 m² construídos, em terreno de 200 m², com 4 quartos, 3 suítes.
 
 ### Onde fica?
 No Terra Azul, em Feira de Santana (BA). A localização exata é enviada ao agendar a visita.
