@@ -53,3 +53,20 @@
   for = "/obrigado"
   [headers.values]
     X-Robots-Tag = "noindex"
+
+# Passeio da casa (pasta passeios/terra-azul/ -> /terra-azul/): foto, fonte e mapa nunca mudam de nome.
+[[headers]]
+  for = "/terra-azul/fotos/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/terra-azul/fontes/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/terra-azul/mapa/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+

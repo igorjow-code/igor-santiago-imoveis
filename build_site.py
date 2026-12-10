@@ -26,6 +26,7 @@ from urllib.parse import quote
 ROOT = Path(__file__).resolve().parent
 DADOS = ROOT / "dados"
 ASSETS = ROOT / "assets"
+PASSEIOS = ROOT / "passeios"  # cada pasta vira uma página do site: passeios/terra-azul/ -> /terra-azul/
 SAIDA = ROOT / "publico"
 SITEMAP_STATE = DADOS / "sitemap-state.json"
 
@@ -2785,6 +2786,11 @@ def main(argv: list[str]) -> int:
     (SAIDA / "imovel").mkdir(parents=True)
 
     shutil.copytree(ASSETS, SAIDA / "assets")
+    if PASSEIOS.is_dir():
+        for pasta in sorted(p for p in PASSEIOS.iterdir() if p.is_dir() and (p / "index.html").is_file()):
+            if (SAIDA / pasta.name).exists():
+                raise ValueError(f"Passeio {pasta.name!r} colide com outra rota do site")
+            shutil.copytree(pasta, SAIDA / pasta.name)
     for imovel in imoveis:
         fotos = fotos_imovel(imovel)
         if fotos:

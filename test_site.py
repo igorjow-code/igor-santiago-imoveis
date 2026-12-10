@@ -853,6 +853,37 @@ class SiteTests(unittest.TestCase):
         self.assertIn('mensagens do Telegram', policy)
         self.assertIn('O alerta não contém o e-mail bruto, IP', policy)
 
+    def test_passeio_vira_pagina_do_site_e_entra_no_sitemap(self):
+        """passeios/<nome>/ (com index.html) é copiado para /<nome>/ e listado no sitemap; pasta sem index.html é ignorada."""
+        with tempfile.TemporaryDirectory() as pasta:
+            raiz = Path(pasta)
+            shutil.copy2(b.ROOT / 'build_site.py', raiz)
+            copiar_dados_teste(raiz / 'dados')
+            shutil.copytree(b.ASSETS, raiz / 'assets')
+            (raiz / 'passeios' / 'casa-exemplo' / 'fotos').mkdir(parents=True)
+            (raiz / 'passeios' / 'casa-exemplo' / 'index.html').write_text('<html>passeio</html>', encoding='utf-8')
+            (raiz / 'passeios' / 'casa-exemplo' / 'fotos' / 'a.webp').write_bytes(b'x')
+            (raiz / 'passeios' / 'sem-pagina').mkdir()
+            (raiz / 'passeios' / 'sem-pagina' / 'nota.txt').write_text('rascunho', encoding='utf-8')
+
+            def executar():
+                return subprocess.run([sys.executable, str(raiz / 'build_site.py')], capture_output=True, text=True, encoding='utf-8')
+
+            resultado = executar()
+            self.assertEqual(resultado.returncode, 0, resultado.stderr)
+            saida = raiz / 'publico'
+            self.assertTrue((saida / 'casa-exemplo' / 'index.html').is_file())
+            self.assertTrue((saida / 'casa-exemplo' / 'fotos' / 'a.webp').is_file())
+            self.assertFalse((saida / 'sem-pagina').exists())
+            locs = [l.text for l in ElementTree.parse(saida / 'sitemap.xml').getroot().iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
+            self.assertTrue(any(u.endswith('/casa-exemplo/') for u in locs), locs)
+            # passeio com o nome de uma rota existente é recusado, nunca sobrescreve a página do site
+            (raiz / 'passeios' / 'imovel').mkdir()
+            (raiz / 'passeios' / 'imovel' / 'index.html').write_text('<html>colisão</html>', encoding='utf-8')
+            colisao = executar()
+            self.assertNotEqual(colisao.returncode, 0)
+            self.assertIn('colide', colisao.stderr)
+
     def test_builds_isolados_gates_seo_e_sitemap(self):
         with tempfile.TemporaryDirectory() as pasta:
             raiz = Path(pasta)

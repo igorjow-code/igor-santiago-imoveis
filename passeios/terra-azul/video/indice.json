@@ -1,0 +1,98 @@
+[
+ {
+  "id": "01-chegada",
+  "nome": "Chegada",
+  "andar": "Térreo",
+  "dur": 6.167,
+  "mp4": 2487914,
+  "webp": 56454
+ },
+ {
+  "id": "02-sala",
+  "nome": "Sala com pé-direito duplo",
+  "andar": "Térreo",
+  "dur": 5.933,
+  "mp4": 1062610,
+  "webp": 29146
+ },
+ {
+  "id": "03-cozinha",
+  "nome": "Cozinha e ilha",
+  "andar": "Térreo",
+  "dur": 5.033,
+  "mp4": 534690,
+  "webp": 15510
+ },
+ {
+  "id": "04-gourmet",
+  "nome": "Área gourmet",
+  "andar": "Térreo",
+  "dur": 6.633,
+  "mp4": 1238691,
+  "webp": 11032
+ },
+ {
+  "id": "05-piscina",
+  "nome": "Piscina",
+  "andar": "Térreo",
+  "dur": 4.467,
+  "mp4": 615982,
+  "webp": 12660
+ },
+ {
+  "id": "06-lavabo",
+  "nome": "Lavabo",
+  "andar": "Térreo",
+  "dur": 6.0,
+  "mp4": 842236,
+  "webp": 11624
+ },
+ {
+  "id": "07-jardim",
+  "nome": "Jardim lateral",
+  "andar": "Térreo",
+  "dur": 8.766,
+  "mp4": 1283052,
+  "webp": 24998
+ },
+ {
+  "id": "08-escada",
+  "nome": "Escada e mezanino",
+  "andar": "Andar de cima",
+  "dur": 5.433,
+  "mp4": 1102280,
+  "webp": 20132
+ },
+ {
+  "id": "09-suite-principal",
+  "nome": "Suíte principal, closet e banho",
+  "andar": "Andar de cima",
+  "dur": 14.733,
+  "mp4": 1765636,
+  "webp": 13916
+ },
+ {
+  "id": "10-suites",
+  "nome": "Suítes de cima",
+  "andar": "Andar de cima",
+  "dur": 20.0,
+  "mp4": 2309007,
+  "webp": 8518
+ },
+ {
+  "id": "11-servico",
+  "nome": "Área de serviço e depósito",
+  "andar": "Térreo",
+  "dur": 7.533,
+  "mp4": 1079570,
+  "webp": 9832
+ },
+ {
+  "id": "12-suite-terrea",
+  "nome": "Quarto do térreo",
+  "andar": "Térreo",
+  "dur": 11.433,
+  "mp4": 1212560,
+  "webp": 10988
+ }
+]

@@ -13,7 +13,7 @@ area: 236,91
 area_terreno: 200
 quartos: 4
 suites: 3
-passeio_url: https://terra-azul-passeio.netlify.app/
+passeio_url: https://igorsantiagoimoveis.com.br/terra-azul/
 foco_capa: 50% 46%
 fotos_cartaz: 05, 08, 21
 chamada: Pé-direito duplo e piscina. Entregue com acabamento completo.

@@ -1,0 +1,142 @@
+[
+ {
+  "id": "planta-terreo",
+  "arq": "planta-terreo.webp",
+  "w": 2712,
+  "h": 1398,
+  "bytes": 296208
+ },
+ {
+  "id": "planta-cima",
+  "arq": "planta-cima.webp",
+  "w": 2712,
+  "h": 1367,
+  "bytes": 299750
+ },
+ {
+  "id": "interiores-01",
+  "arq": "interiores-01.webp",
+  "w": 1080,
+  "h": 1350,
+  "bytes": 89392
+ },
+ {
+  "id": "interiores-02",
+  "arq": "interiores-02.webp",
+  "w": 1080,
+  "h": 1350,
+  "bytes": 232932
+ },
+ {
+  "id": "interiores-03",
+  "arq": "interiores-03.webp",
+  "w": 1080,
+  "h": 1350,
+  "bytes": 94310
+ },
+ {
+  "id": "interiores-04",
+  "arq": "interiores-04.webp",
+  "w": 1080,
+  "h": 1350,
+  "bytes": 73816
+ },
+ {
+  "id": "interiores-05",
+  "arq": "interiores-05.webp",
+  "w": 1080,
+  "h": 1350,
+  "bytes": 172986
+ },
+ {
+  "id": "interiores-06",
+  "arq": "interiores-06.webp",
+  "w": 1080,
+  "h": 1350,
+  "bytes": 167434
+ },
+ {
+  "id": "interiores-07",
+  "arq": "interiores-07.webp",
+  "w": 1080,
+  "h": 864,
+  "bytes": 67064
+ },
+ {
+  "id": "interiores-08",
+  "arq": "interiores-08.webp",
+  "w": 1080,
+  "h": 864,
+  "bytes": 79418
+ },
+ {
+  "id": "interiores-09",
+  "arq": "interiores-09.webp",
+  "w": 1080,
+  "h": 1350,
+  "bytes": 43428
+ },
+ {
+  "id": "interiores-10",
+  "arq": "interiores-10.webp",
+  "w": 1080,
+  "h": 1350,
+  "bytes": 194772
+ },
+ {
+  "id": "interiores-11",
+  "arq": "interiores-11.webp",
+  "w": 1080,
+  "h": 1350,
+  "bytes": 121818
+ },
+ {
+  "id": "interiores-12",
+  "arq": "interiores-12.webp",
+  "w": 1080,
+  "h": 1350,
+  "bytes": 154062
+ },
+ {
+  "id": "interiores-13",
+  "arq": "interiores-13.webp",
+  "w": 1080,
+  "h": 864,
+  "bytes": 56090
+ },
+ {
+  "id": "interiores-14",
+  "arq": "interiores-14.webp",
+  "w": 1080,
+  "h": 864,
+  "bytes": 71312
+ },
+ {
+  "id": "interiores-15",
+  "arq": "interiores-15.webp",
+  "w": 1080,
+  "h": 864,
+  "bytes": 30872
+ },
+ {
+  "id": "interiores-16",
+  "arq": "interiores-16.webp",
+  "w": 1080,
+  "h": 1350,
+  "bytes": 113936
+ },
+ {
+  "id": "interiores-17",
+  "arq": "interiores-17.webp",
+  "w": 1080,
+  "h": 810,
+  "bytes": 52638
+ },
+ {
+  "id": "interiores-18",
+  "arq": "interiores-18.webp",
+  "w": 1080,
+  "h": 1350,
+  "bytes": 50538
+ }
+]

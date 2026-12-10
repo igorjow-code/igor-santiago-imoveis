@@ -1,0 +1,162 @@
+[
+ {
+  "id": "fachada",
+  "ambiente": "Fachada",
+  "arq": "fachada.webp",
+  "w": 1080,
+  "h": 1500,
+  "bytes": 76910
+ },
+ {
+  "id": "sala-1",
+  "ambiente": "Sala e escada",
+  "arq": "sala-1.webp",
+  "w": 1080,
+  "h": 1920,
+  "bytes": 44716
+ },
+ {
+  "id": "sala-2",
+  "ambiente": "Sala e escada",
+  "arq": "sala-2.webp",
+  "w": 1080,
+  "h": 1920,
+  "bytes": 62896
+ },
+ {
+  "id": "cozinha",
+  "ambiente": "Cozinha",
+  "arq": "cozinha.webp",
+  "w": 1080,
+  "h": 1920,
+  "bytes": 29566
+ },
+ {
+  "id": "gourmet-1",
+  "ambiente": "Área gourmet",
+  "arq": "gourmet-1.webp",
+  "w": 1080,
+  "h": 1920,
+  "bytes": 49460
+ },
+ {
+  "id": "gourmet-2",
+  "ambiente": "Área gourmet",
+  "arq": "gourmet-2.webp",
+  "w": 1080,
+  "h": 1920,
+  "bytes": 32194
+ },
+ {
+  "id": "piscina-1",
+  "ambiente": "Piscina e área externa",
+  "arq": "piscina-1.webp",
+  "w": 1080,
+  "h": 1920,
+  "bytes": 33122
+ },
+ {
+  "id": "piscina-2",
+  "ambiente": "Piscina e área externa",
+  "arq": "piscina-2.webp",
+  "w": 1080,
+  "h": 1920,
+  "bytes": 56484
+ },
+ {
+  "id": "lavabo",
+  "ambiente": "Lavabo",
+  "arq": "lavabo.webp",
+  "w": 1080,
+  "h": 1920,
+  "bytes": 47296
+ },
+ {
+  "id": "servico",
+  "ambiente": "Área de serviço e depósito",
+  "arq": "servico.webp",
+  "w": 1080,
+  "h": 1920,
+  "bytes": 41982
+ },
+ {
+  "id": "suite-terrea-1",
+  "ambiente": "Quarto do térreo",
+  "arq": "suite-terrea-1.webp",
+  "w": 1080,
+  "h": 1920,
+  "bytes": 26910
+ },
+ {
+  "id": "suite-terrea-2",
+  "ambiente": "Quarto do térreo",
+  "arq": "suite-terrea-2.webp",
+  "w": 1080,
+  "h": 1920,
+  "bytes": 23134
+ },
+ {
+  "id": "suite-principal",
+  "ambiente": "Suíte principal",
+  "arq": "suite-principal.webp",
+  "w": 1080,
+  "h": 1920,
+  "bytes": 38616
+ },
+ {
+  "id": "closet",
+  "ambiente": "Closet",
+  "arq": "closet.webp",
+  "w": 1080,
+  "h": 1920,
+  "bytes": 16244
+ },
+ {
+  "id": "banho-principal-1",
+  "ambiente": "Banheiro de duas cubas",
+  "arq": "banho-principal-1.webp",
+  "w": 1080,
+  "h": 1920,
+  "bytes": 39412
+ },
+ {
+  "id": "banho-principal-2",
+  "ambiente": "Banheiro de duas cubas",
+  "arq": "banho-principal-2.webp",
+  "w": 1080,
+  "h": 1920,
+  "bytes": 36826
+ },
+ {
+  "id": "suite-cima-1",
+  "ambiente": "Suítes de cima",
+  "arq": "suite-cima-1.webp",
+  "w": 1080,
+  "h": 1920,
+  "bytes": 21428
+ },
+ {
+  "id": "suite-cima-2",
+  "ambiente": "Suítes de cima",
+  "arq": "suite-cima-2.webp",
+  "w": 1080,
+  "h": 1920,
+  "bytes": 19442
+ },
+ {
+  "id": "banho-cima-1",
+  "ambiente": "Banheiros de cima",
+  "arq": "banho-cima-1.webp",
+  "w": 1080,
+  "h": 1920,
+  "bytes": 29566
+ },
+ {
+  "id": "banho-cima-2",
+  "ambiente": "Banheiros de cima",
+  "arq": "banho-cima-2.webp",
+  "w": 1080,
+  "h": 1920,
+  "bytes": 35062
+ }
+]

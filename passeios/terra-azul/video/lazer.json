@@ -1,0 +1,48 @@
+[
+ {
+  "id": "lazer",
+  "nome": "Lazer do condomínio",
+  "andar": "Bosque Terrazzul",
+  "dur": 32.066,
+  "mp4": 7041302,
+  "webp": 211038,
+  "marcas": [
+   [
+    0.0,
+    "Campo society"
+   ],
+   [
+    6.82,
+    "Quadra de tênis"
+   ],
+   [
+    9.97,
+    "Espaço gourmet com churrasqueira"
+   ],
+   [
+    13.3,
+    "Piscina"
+   ],
+   [
+    21.78,
+    "Espaço gourmet envidraçado"
+   ],
+   [
+    24.13,
+    "Academia"
+   ],
+   [
+    26.14,
+    "Spa com hidromassagem"
+   ],
+   [
+    27.4,
+    "Parque infantil"
+   ],
+   [
+    28.9,
+    "Salão de festas"
+   ]
+  ]
+ }
+]
