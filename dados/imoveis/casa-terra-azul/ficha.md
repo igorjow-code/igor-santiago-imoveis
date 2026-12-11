@@ -46,7 +46,7 @@ Valor de venda: R$ 1.600.000. As condições de pagamento são tratadas diretame
 R$ 1.600.000. As condições de pagamento são tratadas diretamente comigo.
 
 ### A casa é vendida com móveis?
-Não. A casa é entregue com acabamento completo e sem móveis. Os móveis que aparecem no passeio são uma simulação feita com inteligência artificial, apenas como sugestão de decoração.
+Não. A casa é entregue com acabamento completo e sem móveis. No passeio, o bloco "Projeto de interiores" mostra imagens em 3D enviadas pelo proprietário, só como sugestão de decoração. Elas não são fotos da casa: mostram móveis e acabamentos que a casa não tem.
 
 ### Qual é o tamanho da casa?
 236,91 m² construídos, em terreno de 200 m², com 4 quartos, 3 suítes.
