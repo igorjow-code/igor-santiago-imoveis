@@ -194,5 +194,15 @@
     document.addEventListener('passeio:fim', () => medir('PasseioFim', {}, true));
     aviso.querySelectorAll('[data-pixel]').forEach(b => b.addEventListener('click', () => decidir(b.dataset.pixel === 'sim')));
     if (escolha === 'sim') ligar(); else if (escolha !== 'nao') aviso.hidden = false;
+    /* Rever a escolha (LGPD: revogar tão fácil quanto aceitar): esquece o aceite/recusa, apaga os cookies da Meta e recarrega;
+       a página volta a perguntar e nada da Meta carrega até um novo "Aceitar". */
+    const rever = document.querySelector('.rever-pixel');
+    if (rever) rever.addEventListener('click', () => {
+      try { localStorage.removeItem('pixel'); } catch (e) { /* sem armazenamento: nada a esquecer */ }
+      const partes = location.hostname.split('.'), dominios = [''];
+      for (let i = 0; i < partes.length - 1; i++) dominios.push('.' + partes.slice(i).join('.'));
+      ['_fbp', '_fbc'].forEach(n => dominios.forEach(d => { document.cookie = n + '=; Max-Age=0; path=/' + (d ? '; domain=' + d : ''); }));
+      location.reload();
+    });
   }
 })();

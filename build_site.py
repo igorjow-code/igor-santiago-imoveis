@@ -2425,7 +2425,7 @@ def pagina_privacidade(corretor: dict, imoveis: list[dict], publicar: bool = Fal
        Netlify, GitHub e Telegram podem processar dados fora do Brasil. Condições,
        papéis desses serviços e mecanismo de transferência internacional devem ser
        validados na revisão jurídica desta atualização antes de ativar a automação.</p>
-    <p>Seus dados são compartilhados apenas com quem for necessário para a negociação que
+    <p>Com exceção do Pixel da Meta descrito mais abaixo, seus dados são compartilhados apenas com quem for necessário para a negociação que
        você mesmo pediu: proprietário do imóvel, cartório, banco ou administradora de
        condomínio. Não há venda de dados, não há repasse para lista de terceiros e não há
        disparo de mensagem em massa.</p>
@@ -2444,6 +2444,30 @@ def pagina_privacidade(corretor: dict, imoveis: list[dict], publicar: bool = Fal
     <p>Mapas do OpenStreetMap podem receber dados técnicos da conexão,
        como endereço IP. WhatsApp e Instagram têm políticas próprias quando você abre
        seus links. Esses fluxos também integram a revisão de privacidade.</p>
+
+    <h2 id="pixel-meta">Pixel da Meta (somente na página /terra-azul/)</h2>
+    <p>A página do passeio da casa do Bosque Terrazzul (<a href="https://igorsantiagoimoveis.com.br/terra-azul/">/terra-azul/</a>)
+       usa o Pixel da Meta, empresa dona do Facebook e do Instagram. Isso só acontece depois que você toca
+       em &ldquo;Aceitar&rdquo; no aviso do topo. Se tocar em &ldquo;Recusar&rdquo; ou não responder, nada é
+       enviado à Meta. As outras páginas do site não usam o Pixel.</p>
+    <p><strong>Para que serve:</strong> medir quantas visitas chegam a essa página vindas de anúncios e quais
+       botões são tocados, como o de agendar visita pelo WhatsApp, para saber se o anúncio funciona.</p>
+    <p><strong>Quem recebe:</strong> a Meta Platforms. Ela pode tratar os dados fora do Brasil, e depois que
+       eles chegam lá o tratamento segue a Política de Privacidade da própria Meta
+       (<a href="https://www.facebook.com/privacy/policy/" rel="noopener">facebook.com/privacy/policy</a>).</p>
+    <p><strong>Quais dados:</strong> os eventos da sua navegação na página (abriu a página, começou e terminou
+       o passeio, tocou num botão de WhatsApp e qual botão), um identificador gravado em cookie no seu
+       navegador, o código do clique do anúncio quando você chega por um anúncio e dados do navegador, como
+       endereço IP, aparelho e navegador. A página não tem formulário: nome, e-mail e telefone não são enviados.</p>
+    <p><strong>Por quanto tempo:</strong> segundo os
+       <a href="https://www.facebook.com/legal/technology_terms" rel="noopener">Termos das Ferramentas de Negócios da Meta</a>
+       (versão de 3 de novembro de 2025), a Meta pode reter os dados de eventos por até dois anos. O cookie
+       fica no seu navegador até expirar ou você apagá-lo.</p>
+    <p><strong>Base legal:</strong> consentimento (art. 7º, I, da LGPD), dado quando você toca em
+       &ldquo;Aceitar&rdquo;.</p>
+    <p><strong>Como mudar de ideia:</strong> toque em &ldquo;Rever escolha de privacidade&rdquo; no rodapé da
+       página do passeio. O Pixel é desligado, o cookie da Meta é apagado e a página volta a perguntar. Você
+       também pode pedir a exclusão pelo WhatsApp, como em &ldquo;Seus direitos&rdquo;.</p>
 
     <h2>Sobre as imagens dos imóveis</h2>
     <p>Fotos podem receber ajuste de exposição, nitidez e correção de perspectiva. Quando

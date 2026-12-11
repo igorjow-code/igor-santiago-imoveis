@@ -294,8 +294,12 @@ a { color: inherit; }
 .aviso-pixel[hidden] { display: none; }
 .aviso-pixel p { font: 600 14.5px/1.45 var(--corpo); }
 .aviso-pixel div { display: flex; gap: 10px; }
+.aviso-pixel p a { display: inline-block; padding: 6px 0; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .aviso-pixel button { flex: 1; min-height: 48px; border-radius: 999px; border: 1px solid rgba(255,255,255,.45); background: none; color: var(--marfim); font: 700 15px/1 var(--corpo); }
 .aviso-pixel button[data-pixel="sim"] { border-color: var(--marfim); background: var(--marfim); color: var(--preto); }
+
+.rodape .privacidade { margin-top: 10px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 0 20px; }
+.rodape .privacidade a, .rever-pixel { display: inline-block; padding: 10px 0; min-height: 44px; box-sizing: border-box; background: none; border: 0; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------- folha do índice ---------- */
 .folha { width: 100%; max-width: 520px; max-height: 86svh; margin: auto auto 0; padding: 8px 20px calc(20px + env(safe-area-inset-bottom));
